@@ -1,0 +1,40 @@
+check,value
+rows,111000
+distinct intake_id,111000
+null/blank raw: intake_id,0
+null/blank raw: synthetic_data,0
+null/blank raw: client_display_name,0
+null/blank raw: age,0
+null/blank raw: household_type,0
+null/blank raw: children_count,0
+null/blank raw: program_type,0
+null/blank raw: contact_type,0
+null/blank raw: intake_date,0
+null/blank raw: presenting_reason,0
+null/blank raw: prior_living_situation_reported,0
+null/blank raw: reported_housing_instability_days,0
+null/blank raw: employment_status_reported,0
+null/blank raw: income_status_reported,0
+null/blank raw: primary_barrier,0
+null/blank raw: immediate_needs,0
+null/blank raw: potential_referral,0
+null/blank raw: referral_status,0
+null/blank raw: client_goal,0
+null/blank raw: follow_up_days,0
+null/blank raw: follow_up_target_date,0
+null/blank raw: housing_eligibility_verified,0
+null/blank raw: staff_role,0
+null/blank raw: note_word_count,0
+null/blank raw: intake_note,0
+failed cast: age,0
+failed cast: children_count,0
+failed cast: reported_housing_instability_days,0
+failed cast: follow_up_days,0
+failed cast: note_word_count,0
+failed cast: intake_date,0
+failed cast: follow_up_target_date,0
+follow_up_target_date != intake_date + follow_up_days,0
+note_word_count != words in intake_note,0
+family household with 0 children,0
+non-family household with children,0
+"constant columns (dropped): synthetic_data, program_type, contact_type, referral_status, housing_eligibility_verified, staff_role",6

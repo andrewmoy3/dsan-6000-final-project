@@ -1,0 +1,25 @@
+project:
+  type: manuscript
+  output-dir: docs
+  resources:
+    - dashboard.html
+
+manuscript:
+  article: index.qmd
+  code-links:
+    - repo
+    - text: Interactive Dashboard
+      icon: graph-up
+      href: dashboard.html
+      target: _blank
+
+format:
+  html:
+    toc: true
+    number-sections: true
+    css: "./style.css"
+    mainfont: "Caslon, serif"
+  pdf: default
+
+execute:
+  freeze: auto

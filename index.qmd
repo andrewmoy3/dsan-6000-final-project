@@ -1,0 +1,187 @@
+---
+title: "How Full Are NYC Shelters? A Spark Pipeline and Dashboard for Planning Shelter Staffing and Supplies"
+author:
+  - name: Andrew Moy
+    affiliation: Georgetown University
+    corresponding: true
+  - name: Will Giebel
+    affiliation: Georgetown University
+abstract: |
+  Shelter operators plan staffing, meals, and supplies around how many people they expect to serve, yet the data they collect is usually an operational (OLTP) intake log rather than a ready-made count of who is in the building each night. Using the synthetic NYC Homeless Shelter intake log provided for DSAN 6000 (111,000 intakes, a 4.06 GB CSV in S3, 14 February to 11 November 2026), we build an analysis pipeline on a Spark standalone cluster. It converts the raw append-only log into clean, columnar tables and then into daily, monthly, and day-of-week summaries by household type. Because the log records arrivals but not exits, we model each household's stay as running from its intake date to its scheduled follow-up date, and we count every child (a family with three children contributes four people). Records with unknown composition would be treated as unknown rather than as zero.
+
+  The data proved unusually clean. There were no missing values, duplicate intakes, or malformed dates, and six columns were constant and could be dropped. The modeled census is stable: on a typical night about 2,440 people are in shelter (1,217 single adults, 1,045 people in families with children, and 174 young adults), and the total varies by only about 3% day to day. Families are the most volatile group (coefficient of variation 5.9% vs. 3.3% for single adults), which makes them the group that most needs a planning buffer. Day-of-week effects are small. Family intakes run about 7% higher on Sunday and Monday than on Saturday, while single-adult intakes are flat across the week.
+
+  The main deliverable is an interactive dashboard. Shelter staff can choose a date range, metric, and household groups, switch between daily and monthly views, and see the average daily count, the peak count, and the date of the peak. It flags the edges of the log, where modeled counts are biased, rather than hiding them. The pipeline is written to be re-run as new intake records stream into the same schema.
+date: 2026-12-13
+bibliography: references.bib
+csl: chicago-17-no-url.csl
+title-block-banner: "#041e42"
+title-block-banner-color: "white"
+---
+
+## Introduction
+
+Homeless shelters plan beds, staff shifts, meals, and hygiene supplies days in advance, but they usually do it from intuition or from daily point-in-time reports that are hard to view as a trend. New York City's Department of Homeless Services publishes a nightly census report [@nycdhs], but each PDF is overwritten the next day, so the history is not easy to explore.
+
+This project asks two questions:
+
+1. **How does the shelter population vary over time,** by day and by month?
+2. **How do those patterns differ across household groups:** single adults, families with children, and young adults?
+
+We answer them for a shelter operator. The deliverable is a dashboard that turns an operational intake log into the numbers a staff planner needs: typical load, peaks, and how much the load moves.
+
+We treat the historical log as a case study for a live system. Intake records arrive continuously in an OLTP database, and our Spark pipeline is the batch job that turns them into analysis-ready (OLAP) tables.
+
+## Data and Methods
+
+### Data
+
+The dataset is the synthetic NYC Homeless Shelter intake log prepared for DSAN 6000 [@dsan6000shelters]. It is a single 4.06 GB CSV at `s3://dsan6000-final/nyc-shelters/intake_log.csv`. Each row is one initial intake of a household, with 26 columns:
+
+- client demographics and household type
+- presenting reason and prior living situation
+- employment and income status
+- immediate needs and a recommended referral
+- a scheduled follow-up date
+- a free-text intake note
+- a Base64-encoded intake photo
+
+Two features of the raw file shaped the pipeline:
+
+- The free-text `intake_note` field spans multiple lines inside quotes. The CSV must be parsed with `multiLine` and `"` escaping.
+- Most of the file's bytes are the Base64 photo column. We drop it at ingestion, which shrinks the data to a small fraction of its raw size without losing any analytic content.
+
+### Spark pipeline
+
+All processing ran on a Spark 4.3 standalone cluster deployed on AWS EC2 [@zaharia2012rdd], following the setup from class. The master is at `spark://172.31.39.160:7077`, and workers register against it. The pipeline is four PySpark jobs in `src/`, in a bronze, silver, gold layout:
+
+| Step | Script | Input | Output | Purpose |
+|---|---|---|---|---|
+| 1 | `01_ingest.py` | raw CSV (4.06 GB) | `bronze/intakes.parquet` | Parse multi-line CSV with every column as a string, drop the photo, store as columnar Parquet |
+| 2 | `02_clean.py` | bronze | `silver/intakes.parquet`, `outputs/data_quality.csv` | Cast types, run data-quality checks, drop constant columns, derive `persons` and the modeled stay |
+| 3 | `03_aggregate.py` | silver | `outputs/*.csv` | Daily intakes, modeled nightly census, monthly and day-of-week summaries, intake mix |
+| 4 | `04_figures.py`, `05_dashboard.py` | gold CSVs | `images/`, `dashboard.html` | Static figures and the interactive dashboard |
+
+: Pipeline stages. Steps 1–3 run on the Spark cluster. {#tbl-pipeline}
+
+Ingestion reads every field as a string on purpose. Casting happens in step 2, where each failed cast is counted, so a malformed record shows up as a data-quality count instead of silently becoming `null`.
+
+**Modeling occupancy from an intake log.** The log records arrivals but no exits; the course vignette notes that active records would carry a `9999-12-31` exit date in a full SCD2 table. We therefore model each household as present on every night from `intake_date` up to, but not including, `follow_up_target_date`. That target is 2, 3, 5, or 7 days after intake. In Spark, each stay is expanded into its nights with `explode(sequence(start, end))`, and the nights are grouped by date and household type.
+
+People are counted as one primary client plus `children_count`. This follows our proposal's rule that a family with five children contributes six people, including the adult. Missing child counts would be flagged as unknown, not set to zero, though none occurred. Every date in the range is crossed with every group, so days with no records appear as explicit zeros (gaps) rather than disappearing.
+
+### Exploratory data analysis
+
+The data-quality checks (@tbl-dq) found the log to be unusually clean:
+
+- **No problems:** there were no nulls or blanks in any column, no duplicate `intake_id`s or duplicate rows, and no failed numeric or date casts.
+- **Internally consistent:** every `follow_up_target_date` equals `intake_date + follow_up_days`, and every `note_word_count` matches the note's actual length.
+- **Household types match child counts:** every "Family with children" household has 1–3 children, and no other household type has any.
+- **Six columns carry no information:** each holds a single value for every record. They are `synthetic_data`, `program_type` (always *Emergency Shelter*), `contact_type` (always *Initial Intake*), `referral_status` (always *Discussed, not confirmed*), `housing_eligibility_verified` (always false), and `staff_role`.
+
+```{python}
+#| label: tbl-dq
+#| tbl-cap: "Data-quality checks from `02_clean.py` (non-zero results only; every other check returned 0)."
+#| echo: false
+import pandas as pd
+dq = pd.read_csv("outputs/data_quality.csv")
+dq[dq.value != 0].rename(columns={"check": "Check", "value": "Result"}).style.hide(axis="index")
+```
+
+The categorical fields are suspiciously balanced, which is a sign of a templated generator rather than real administrative data:
+
+- Each of the 10 presenting reasons, primary barriers, and potential referrals appears exactly 11,100 times.
+- Those three fields form exactly 10 fixed combinations.
+
+For that reason we do not interpret the reasons or referrals as substantive findings. The variation that matters for planning is in **volume over time and across household groups**, which is where we focus.
+
+![Intake composition by household type. Single adults dominate every category; prior living situation and employment status are spread evenly across their categories.](images/fig-mix.png){#fig-mix}
+
+![Age of primary client by household type. Heads of families with children are 23–48; single and young adults span 18–70.](images/fig-age.png){#fig-age}
+
+## Results
+
+### How the shelter population varies over time
+
+@fig-census shows the modeled nightly census.
+
+- **Steady state:** after a one-week warm-up (stays that began before logging started are missing) the population is close to steady for nine months. It averages **2,437 people** per night, with a standard deviation of 71.
+- **Range:** the total ranges from 2,241 (20 March) to 2,636 (27 May).
+- **Tail:** the drop after 11 November is an artifact. No intakes were logged after that date, so stays expire with no new arrivals to replace them.
+
+![Modeled nightly shelter census by household type. Shaded regions are the warm-up week and the post-logging tail, where the model is biased low.](images/fig-census.png){#fig-census}
+
+Daily intakes (@fig-intakes) average 573 people: 286 single adults, 246 people in families, and 41 young adults. They show no trend or seasonality over the period.
+
+![People entering shelter per day (thin lines) with a centered 7-day rolling mean (thick lines).](images/fig-intakes.png){#fig-intakes}
+
+### How patterns differ across groups
+
+| Household type | Mean nightly census | Std. dev. | CV | Min | Max | Peak date |
+|---|---:|---:|---:|---:|---:|---|
+| Single adult | 1,217 | 40 | 3.3% | 1,086 | 1,324 | 2026-05-13 |
+| Family with children | 1,045 | 62 | 5.9% | 865 | 1,214 | 2026-10-09 |
+| Young adult | 174 | 14 | 7.9% | 143 | 217 | 2026-02-23 |
+
+: Steady-state modeled census (21 Feb – 11 Nov 2026), in persons. {#tbl-census}
+
+Single adults are the largest group and the most predictable. **Families with children are nearly as large in persons but almost twice as volatile.** Each family intake adds 2–4 people at once, so random variation in the number of family arrivals moves the census in bigger jumps. Young adults have the highest relative variation, but in absolute terms it is small (±14 people).
+
+For staffing and supplies, the gap between the mean and the peak is the buffer to plan for:
+
+- about **+110 single adults**
+- about **+170 people in families**
+- about **+40 young adults**
+
+Beyond the buffer:
+
+- **Family-specific supplies,** such as cribs, children's meals, and family rooms, need the largest margin relative to typical demand.
+- **Immediate-needs requests** are split almost evenly across clothing, meals, phone access, laundry, hygiene supplies, transportation, benefits screening, and ID replacement, at about 55,000 requests each. None of them stands out as a bottleneck.
+
+### Day of week
+
+The proposal asked about time of day. The log records only dates, so we use day of week as the finest available resolution (@fig-dow).
+
+- **Single adults:** intakes are flat across the week (283–289 per day).
+- **Families:** intakes are about 7% higher on **Sunday and Monday** (255–256 people) than on Saturday and Tuesday (237–239).
+
+This is a modest effect, but it is the one weekly pattern large enough to matter for scheduling family intake staff.
+
+![Average people entering per day, by day of week and household type (steady-state period only).](images/fig-dow.png){#fig-dow}
+
+### Interactive dashboard
+
+The dashboard ([`dashboard.html`](dashboard.html)) lets staff:
+
+- choose a date range, with date inputs or a range slider
+- select household groups and an "All groups" total
+- switch the metric between people, households, or children in shelter, and people or households entering
+- switch between daily and monthly-average views
+
+A summary table updates with each selection. It shows the average daily count, the highest daily count and its date, the lowest daily count, and the number of days. The biased edges of the series are shaded and explained rather than hidden.
+
+::: {.content-visible when-format="html"}
+```{=html}
+<iframe src="dashboard.html" width="100%" height="900" style="border:1px solid #ddd;border-radius:8px"></iframe>
+```
+:::
+
+::: {.content-visible when-format="pdf"}
+The interactive dashboard is available in the HTML version of this report.
+:::
+
+## Future Work / Next Steps
+
+- **Real exits.** Replacing the modeled stay with real exit records would turn the census from an estimate into a count. Those would be SCD2 rows with a `9999-12-31` sentinel for still-active stays. The pipeline already isolates the stay definition in one column (`stay_end`), so this is a one-line change.
+- **Incremental processing.** In production, new intakes would land continuously. Partitioning the silver table by `intake_date` and recomputing only the affected nights would let the job run nightly without rescanning history.
+- **Forecasting.** Given the stable level and small day-of-week effect, a simple seasonal-naive or exponential-smoothing forecast per group would likely be enough to give staff a 7-day-ahead planning number with prediction intervals.
+- **Per-shelter breakdowns.** The synthetic log has no shelter identifier. With one, the same aggregates could rank shelters by load and answer the vignette's question of which shelters are fullest on which days.
+
+## Data and Code Availability
+
+All code is in this repository: Spark jobs in `src/`, aggregated outputs in `outputs/`, and figures in `images/`. The raw data is publicly readable at `s3://dsan6000-final/nyc-shelters/intake_log.csv`. To reproduce, start a Spark standalone master and workers, download the CSV to `data/raw/`, and run `src/01_ingest.py` through `src/05_dashboard.py` in order.
+
+## References {.unnumbered}
+
+::: {#refs}
+:::
