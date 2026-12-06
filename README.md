@@ -8,12 +8,14 @@ into daily/monthly shelter-census summaries by household type, plus an interacti
 ## Layout
 - `src/` – PySpark jobs, run in order:
   - `01_ingest.py` raw CSV → bronze Parquet (drops photo column)
-  - `02_clean.py` typing + data-quality checks → silver Parquet, `outputs/data_quality.csv`
-  - `03_aggregate.py` daily intakes, modeled nightly census, monthly / day-of-week summaries → `outputs/*.csv`
+  - `02_clean.py` typing + data-quality checks → silver Parquet partitioned by `intake_month`, `outputs/data_quality.csv`
+  - `03_aggregate.py` daily intakes, exits, modeled nightly census, monthly / day-of-week summaries → `outputs/*.csv`
+  - `06_daily_load.py --date YYYY-MM-DD` incremental load of one day (see below)
+  - `transform.py` shared bronze → silver logic (used by 02 and 06); `split_daily.py` demo prep
   - `04_figures.py` static figures → `images/`
   - `05_dashboard.py` interactive dashboard → `dashboard.html`
 - `index.qmd` – Quarto manuscript (final report); renders to `docs/` for GitHub Pages
-- `data/` – raw/bronze/silver data (git-ignored)
+- `data/` – raw/bronze/silver data (git-ignored). Set `DATA_ROOT=s3a://<bucket>/<prefix>` to use S3 on a multi-node cluster
 
 ## Run
 ```bash
@@ -24,3 +26,22 @@ mkdir -p data/raw && curl -o data/raw/intake_log.csv https://dsan6000-final.s3.a
 for s in 01_ingest 02_clean 03_aggregate 04_figures 05_dashboard; do uv run python src/$s.py; done
 quarto render   # writes docs/ (HTML + PDF)
 ```
+
+## Daily incremental load
+New intakes arrive one file per day in `data/raw/daily/intake_date=YYYY-MM-DD/`.
+`06_daily_load.py` reads only that folder, skips intake IDs already in that month's
+silver folder, appends the new rows to `silver/intakes.parquet/intake_month=YYYY-MM/`,
+and updates `outputs/daily_by_group.csv` with
+`census(d) = census(d-1) + intake(d) - exit(d)`. It never re-reads the full history.
+Running the same day again writes nothing.
+
+```bash
+# demo: build up to Nov 5, then load each later day one at a time
+uv run python src/01_ingest.py --until 2026-11-05
+uv run python src/02_clean.py && uv run python src/03_aggregate.py
+uv run python src/split_daily.py --after 2026-11-05
+for d in $(ls data/raw/daily | sed -n 's/^intake_date=//p'); do uv run python src/06_daily_load.py --date $d; done
+uv run python src/05_dashboard.py
+```
+The result is identical to the full build. The daily load updates only `daily_by_group`;
+re-run `03_aggregate.py` to refresh the monthly, day-of-week and mix tables.

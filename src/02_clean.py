@@ -1,29 +1,20 @@
 """OLTP -> OLAP step 2: type, validate, and enrich the intake log (bronze -> silver).
 
 Writes a data-quality summary to outputs/data_quality.csv for the report.
+Silver is partitioned by intake_month (silver/intakes.parquet/intake_month=YYYY-MM/),
+so the daily load and date-range queries read only the months they need.
 """
 import os
 import time
 from pyspark.sql import functions as F
-from spark_session import get_spark, DATA, ROOT
+from spark_session import get_spark, DATA, ROOT, SILVER
+from transform import INT_COLS, DATE_COLS, CONSTANT_COLS, type_columns, to_silver
 
 spark = get_spark("nyc-shelters-02-clean")
 spark.sparkContext.setLogLevel("ERROR")
 t0 = time.time()
 bronze = spark.read.parquet(os.path.join(DATA, "bronze", "intakes.parquet"))
-
-INT_COLS = ["age", "children_count", "reported_housing_instability_days",
-            "follow_up_days", "note_word_count"]
-DATE_COLS = ["intake_date", "follow_up_target_date"]
-BOOL_COLS = ["synthetic_data", "housing_eligibility_verified"]
-
-typed = bronze
-for c in INT_COLS:
-    typed = typed.withColumn(c, F.col(c).cast("int"))
-for c in DATE_COLS:
-    typed = typed.withColumn(c, F.to_date(c, "yyyy-MM-dd"))
-for c in BOOL_COLS:
-    typed = typed.withColumn(c, F.lower(F.col(c)) == "true")
+typed = type_columns(bronze)
 
 # --- data-quality checks (each row of the report = one check) ---------------
 n = typed.count()
@@ -57,21 +48,24 @@ constant_cols = [c for c in bronze.columns
                  if c != "_ingest_ts" and bronze.select(c).distinct().count() == 1]
 checks.append(("constant columns (dropped): " + ", ".join(constant_cols),
                len(constant_cols)))
+if sorted(constant_cols) != sorted(CONSTANT_COLS):
+    print(f"WARNING: constant columns {constant_cols} differ from "
+          f"transform.CONSTANT_COLS {CONSTANT_COLS}; silver drops the fixed list")
 
 os.makedirs(os.path.join(ROOT, "outputs"), exist_ok=True)
 spark.createDataFrame(checks, "check string, value long").toPandas().to_csv(
     os.path.join(ROOT, "outputs", "data_quality.csv"), index=False)
 
 # --- enrich + write silver ----------------------------------------------------
-silver = (
-    typed.drop(*constant_cols, "_ingest_ts")
-    .withColumn("persons", 1 + F.coalesce("children_count", F.lit(0)))
-    .withColumn("children_known", F.col("children_count").isNotNull())
-    .withColumn("stay_end", F.col("follow_up_target_date"))  # modeled exit
-    .withColumn("intake_dow", F.date_format("intake_date", "E"))
-    .withColumn("intake_month", F.date_format("intake_date", "yyyy-MM"))
-)
-silver.write.mode("overwrite").parquet(os.path.join(DATA, "silver", "intakes.parquet"))
-print(f"SILVER rows={n:,} cols={len(silver.columns)} dropped={constant_cols} "
-      f"elapsed={time.time() - t0:.1f}s")
+silver = to_silver(typed)
+# full rebuild: replace the whole table (static), so months from an older run
+# do not stay behind; the daily load uses dynamic mode instead
+spark.conf.set("spark.sql.sources.partitionOverwriteMode", "static")
+# repartition by month first (one shuffle), so each month folder gets one file,
+# not one small file per task
+(silver.repartition("intake_month")
+ .write.mode("overwrite").partitionBy("intake_month").parquet(SILVER))
+months = spark.read.parquet(SILVER).select("intake_month").distinct().count()
+print(f"SILVER rows={n:,} cols={len(silver.columns)} months={months} "
+      f"dropped={CONSTANT_COLS} elapsed={time.time() - t0:.1f}s")
 spark.stop()

@@ -38,6 +38,15 @@ census = nights.groupBy("date", GROUP).agg(
     F.sum("children_count").alias("children"),
 )
 
+# 2b) modeled exits: households leave on stay_end. Stored in gold so the daily
+# load can update the census as census(d) = census(d-1) + intake(d) - exit(d)
+# without reading the full history (see 06_daily_load.py / gold.py).
+exits = s.groupBy(F.col("stay_end").alias("date"), GROUP).agg(
+    F.count("*").alias("households"),
+    F.sum("persons").alias("persons"),
+    F.sum("children_count").alias("children"),
+)
+
 # fill calendar gaps with explicit zeros so missing days are visible, not hidden
 lo, hi = s.agg(F.min("intake_date"), F.max("stay_end")).first()
 cal = spark.sql(f"SELECT explode(sequence(DATE'{lo}', DATE'{hi}')) AS date") \
@@ -47,12 +56,23 @@ daily = (
              ["date", GROUP], "left")
     .join(census.withColumnsRenamed({c: f"census_{c}" for c in ["households", "persons", "children"]}),
           ["date", GROUP], "left")
+    .join(exits.withColumnsRenamed({c: f"exit_{c}" for c in ["households", "persons", "children"]}),
+          ["date", GROUP], "left")
     .fillna(0)
     .withColumn("dow", F.date_format("date", "E"))
     .withColumn("month", F.date_format("date", "yyyy-MM"))
     .orderBy("date", GROUP)
 )
 daily.cache()
+
+# check: the running total of (intakes - exits) must equal the exploded census
+run = Window.partitionBy(GROUP).orderBy("date").rowsBetween(Window.unboundedPreceding, 0)
+bad = daily.withColumn(
+    "_run", F.sum(F.col("intake_persons") - F.col("exit_persons")).over(run)
+).filter(F.col("_run") != F.col("census_persons"))
+n_bad = bad.count()
+print(f"census check: {n_bad} day-group rows where running (intake - exit) != census"
+      + ("" if n_bad == 0 else "  <- incremental census will differ on these rows"))
 save(daily, "daily_by_group")
 
 # 3) monthly summary: average daily census, peak and its date (per proposal)
