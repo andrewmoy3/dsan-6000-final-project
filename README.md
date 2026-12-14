@@ -7,7 +7,7 @@ into daily/monthly shelter-census summaries by household type, plus an interacti
 
 ## Layout
 - `src/` – PySpark jobs, run in order:
-  - `01_ingest.py` raw CSV → bronze Parquet (drops photo column)
+  - `01_ingest.py` raw CSV → bronze Parquet (drops photo column). `--source` takes a file, folder or glob: one multi-line CSV is read by one task, many files are read in parallel
   - `02_clean.py` typing + data-quality checks → silver Parquet partitioned by `intake_month`, `outputs/data_quality.csv`
   - `03_aggregate.py` daily intakes, exits, modeled nightly census, monthly / day-of-week summaries → `outputs/*.csv`
   - `06_daily_load.py --date YYYY-MM-DD` incremental load of one day (see below)
@@ -26,6 +26,7 @@ mkdir -p data/raw && curl -o data/raw/intake_log.csv https://dsan6000-final.s3.a
 for s in 01_ingest 02_clean 03_aggregate 04_figures 05_dashboard; do uv run python src/$s.py; done
 quarto render   # writes docs/ (HTML + PDF)
 ```
+Task and file counts are not fixed: `01` and `02` size them from the input bytes (~256 MB per task, `TARGET_FILE_BYTES` in `spark_session.py`) and the number of cores. At 4 GB each silver month is one file; a bigger month is split into more files.
 
 ## Daily incremental load
 New intakes arrive one file per day in `data/raw/daily/intake_date=YYYY-MM-DD/`.

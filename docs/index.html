@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.8.24">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="Andrew Moy">
+<meta name="author" content="Will Giebel">
+<meta name="dcterms.date" content="2026-12-13">
+
+<title>How Full Are NYC Shelters? A Spark Pipeline and Dashboard for Planning Shelter Staffing and Supplies</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+  margin-bottom: 0em;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.5.1/dist/jquery.min.js" integrity="sha384-ZvpUoO/+PpLXR1lu4jmpXWu80pZlYUAfxl5NsBMWOEPSjUn/6Z/hRTt8+pR6L4N2" crossorigin="anonymous"></script><script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/axe/axe-check.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-dc55a5b9e770e841cd82e46aadbfb9b0.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-fe4e311e67129d8bacd0f64194a4e356.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script src="site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
+<link href="site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
+<link href="site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
+<style>
+
+      .quarto-title-block .quarto-title-banner h1,
+      .quarto-title-block .quarto-title-banner h2,
+      .quarto-title-block .quarto-title-banner h3,
+      .quarto-title-block .quarto-title-banner h4,
+      .quarto-title-block .quarto-title-banner h5,
+      .quarto-title-block .quarto-title-banner h6
+      {
+        color: white;
+      }
+
+      .quarto-title-block .quarto-title-banner {
+        color: white;
+background: #041e42;
+      }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/requirejs@2.3.6/require.min.js" integrity="sha384-c9c+LnTbwQ3aujuU7ULEPVvgLs+Fn6fJUvIGTsuu1ZcCf11fiEubah0ttpca4ntM sha384-6V1/AdqZRWk1KAlWbKBlGhN7VG4iE/yAZcO6NZPMF8od0vukrvr0tg4qY6NSrItx" crossorigin="anonymous"></script>
+
+<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
+
+
+<link rel="stylesheet" href="style.css">
+<meta name="citation_title" content="How Full Are NYC Shelters? A Spark Pipeline and Dashboard for Planning Shelter Staffing and Supplies">
+<meta name="citation_abstract" content="Shelter operators plan staffing, meals, and supplies around how many people they expect to serve, yet the data they collect is usually an operational (OLTP) intake log rather than a ready-made count of who is in the building each night. Using the synthetic NYC Homeless Shelter intake log provided for DSAN 6000 (111,000 intakes, a 4.06 GB CSV in S3, 14 February to 11 November 2026), we build an analysis pipeline on a Spark standalone cluster. It converts the raw append-only log into clean, columnar tables and then into daily, monthly, and day-of-week summaries by household type. Because the log records arrivals but not exits, we model each household&amp;amp;#039;s stay as running from its intake date to its scheduled follow-up date, and we count every child (a family with three children contributes four people). Records with unknown composition would be treated as unknown rather than as zero.
+
+The data proved unusually clean. There were no missing values, duplicate intakes, or malformed dates, and six columns were constant and could be dropped. The modeled census is stable: on a typical night about 2,440 people are in shelter (1,217 single adults, 1,045 people in families with children, and 174 young adults), and the total varies by only about 3% day to day. Families are the most volatile group (coefficient of variation 5.9% vs. 3.3% for single adults), which makes them the group that most needs a planning buffer. Day-of-week effects are small. Family intakes run about 7% higher on Sunday and Monday than on Saturday, while single-adult intakes are flat across the week.
+
+The main deliverable is an interactive dashboard. Shelter staff can choose a date range, metric, and household groups, switch between daily and monthly views, and see the average daily count, the peak count, and the date of the peak. It flags the edges of the log, where modeled counts are biased, rather than hiding them. The pipeline is written to be re-run as new intake records stream into the same schema.
+">
+<meta name="citation_author" content="Andrew Moy">
+<meta name="citation_author" content="Will Giebel">
+<meta name="citation_publication_date" content="2026-12-13">
+<meta name="citation_cover_date" content="2026-12-13">
+<meta name="citation_year" content="2026">
+<meta name="citation_online_date" content="2026-12-13">
+<meta name="citation_language" content="en">
+<meta name="citation_reference" content="citation_title=Stats and reports;,citation_author=NYC Department of Homeless Services;,citation_publication_date=2026;,citation_cover_date=2026;,citation_year=2026;,citation_publisher=https://www.nyc.gov/site/dhs/about/stats-and-reports.page;">
+<meta name="citation_reference" content="citation_title=NYC Homeless Shelter Reports (DSAN 6000 final project dataset);,citation_author=Jeff Jacobs;,citation_publication_date=2026;,citation_cover_date=2026;,citation_year=2026;,citation_publisher=https://jjacobs.me/dsan6000/final-project/nyc-shelters/;">
+<meta name="citation_reference" content="citation_title=Resilient distributed datasets: A fault-tolerant abstraction for in-memory cluster computing;,citation_author=Matei Zaharia;,citation_author=Mosharaf Chowdhury;,citation_author=Tathagata Das;,citation_author=Ankur Dave;,citation_author=Justin Ma;,citation_author=Murphy McCauly;,citation_author=Michael J. Franklin;,citation_author=Scott Shenker;,citation_author=Ion Stoica;,citation_publication_date=2012;,citation_cover_date=2012;,citation_year=2012;,citation_conference_title=9th USENIX symposium on networked systems design and implementation (NSDI 12);">
+</head>
+
+<body class="quarto-light">
+
+<header id="title-block-header" class="quarto-title-block default toc-left page-columns page-full">
+  <div class="quarto-title-banner page-columns page-full">
+    <div class="quarto-title column-body">
+      <h1 class="title">How Full Are NYC Shelters? A Spark Pipeline and Dashboard for Planning Shelter Staffing and Supplies</h1>
+          </div>
+
+    
+    <div class="quarto-title-meta-container">
+      <div class="quarto-title-meta-column-start">
+            <div class="quarto-title-meta-author">
+          <div class="quarto-title-meta-heading">Authors</div>
+          <div class="quarto-title-meta-heading">Affiliation</div>
+          
+                <div class="quarto-title-meta-contents">
+            <p class="author">Andrew Moy </p>
+          </div>
+                <div class="quarto-title-meta-contents">
+                    <p class="affiliation">
+                        Georgetown University
+                      </p>
+                  </div>
+                      <div class="quarto-title-meta-contents">
+            <p class="author">Will Giebel </p>
+          </div>
+                <div class="quarto-title-meta-contents">
+                    <p class="affiliation">
+                        Georgetown University
+                      </p>
+                  </div>
+                    </div>
+        
+        <div class="quarto-title-meta">
+
+                      
+                <div>
+            <div class="quarto-title-meta-heading">Published</div>
+            <div class="quarto-title-meta-contents">
+              <p class="date">December 13, 2026</p>
+            </div>
+          </div>
+          
+                
+              </div>
+      </div>
+      <div class="quarto-title-meta-column-end quarto-other-formats-target">
+      <div class="quarto-alternate-formats"><div class="quarto-title-meta-heading">Other Formats</div><div class="quarto-title-meta-contents"><p><a href="index.pdf"><i class="bi bi-file-pdf"></i>PDF</a></p></div></div></div>
+    </div>
+
+    <div>
+      <div class="abstract">
+        <div class="block-title">Abstract</div>
+        <p>Shelter operators plan staffing, meals, and supplies around how many people they expect to serve, yet the data they collect is usually an operational (OLTP) intake log rather than a ready-made count of who is in the building each night. Using the synthetic NYC Homeless Shelter intake log provided for DSAN 6000 (111,000 intakes, a 4.06 GB CSV in S3, 14 February to 11 November 2026), we build an analysis pipeline on a Spark standalone cluster. It converts the raw append-only log into clean, columnar tables and then into daily, monthly, and day-of-week summaries by household type. Because the log records arrivals but not exits, we model each household’s stay as running from its intake date to its scheduled follow-up date, and we count every child (a family with three children contributes four people). Records with unknown composition would be treated as unknown rather than as zero.</p>
+        <p>The data proved unusually clean. There were no missing values, duplicate intakes, or malformed dates, and six columns were constant and could be dropped. The modeled census is stable: on a typical night about 2,440 people are in shelter (1,217 single adults, 1,045 people in families with children, and 174 young adults), and the total varies by only about 3% day to day. Families are the most volatile group (coefficient of variation 5.9% vs.&nbsp;3.3% for single adults), which makes them the group that most needs a planning buffer. Day-of-week effects are small. Family intakes run about 7% higher on Sunday and Monday than on Saturday, while single-adult intakes are flat across the week.</p>
+        <p>The main deliverable is an interactive dashboard. Shelter staff can choose a date range, metric, and household groups, switch between daily and monthly views, and see the average daily count, the peak count, and the date of the peak. It flags the edges of the log, where modeled counts are biased, rather than hiding them. The pipeline is written to be re-run as new intake records stream into the same schema.</p>
+      </div>
+    </div>
+
+
+    <div class="quarto-other-links-text-target">
+    <div class="quarto-code-links"><div class="quarto-title-meta-heading">Code Links</div><div class="quarto-title-meta-contents"><span style="padding-right: 0.5em;"><a href="https://github.com/andrewmoy3/dsan-6000-final-project/" target="_blank"><i class="bi bi-github"></i>GitHub Repo</a>,</span><span><a href="dashboard.html" target="_blank"><i class="bi bi-graph-up"></i>Interactive Dashboard</a></span></div></div></div>  </div>
+</header><div id="quarto-content" class="page-columns page-rows-contents page-layout-article toc-left">
+<div id="quarto-sidebar-toc-left" class="sidebar toc-left">
+  <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#introduction" id="toc-introduction" class="nav-link active" data-scroll-target="#introduction"><span class="header-section-number">1</span> Introduction</a></li>
+  <li><a href="#data-and-methods" id="toc-data-and-methods" class="nav-link" data-scroll-target="#data-and-methods"><span class="header-section-number">2</span> Data and Methods</a>
+  <ul class="collapse">
+  <li><a href="#data" id="toc-data" class="nav-link" data-scroll-target="#data"><span class="header-section-number">2.1</span> Data</a></li>
+  <li><a href="#spark-pipeline" id="toc-spark-pipeline" class="nav-link" data-scroll-target="#spark-pipeline"><span class="header-section-number">2.2</span> Spark pipeline</a></li>
+  <li><a href="#exploratory-data-analysis" id="toc-exploratory-data-analysis" class="nav-link" data-scroll-target="#exploratory-data-analysis"><span class="header-section-number">2.3</span> Exploratory data analysis</a></li>
+  </ul></li>
+  <li><a href="#results" id="toc-results" class="nav-link" data-scroll-target="#results"><span class="header-section-number">3</span> Results</a>
+  <ul class="collapse">
+  <li><a href="#how-the-shelter-population-varies-over-time" id="toc-how-the-shelter-population-varies-over-time" class="nav-link" data-scroll-target="#how-the-shelter-population-varies-over-time"><span class="header-section-number">3.1</span> How the shelter population varies over time</a></li>
+  <li><a href="#how-patterns-differ-across-groups" id="toc-how-patterns-differ-across-groups" class="nav-link" data-scroll-target="#how-patterns-differ-across-groups"><span class="header-section-number">3.2</span> How patterns differ across groups</a></li>
+  <li><a href="#day-of-week" id="toc-day-of-week" class="nav-link" data-scroll-target="#day-of-week"><span class="header-section-number">3.3</span> Day of week</a></li>
+  <li><a href="#interactive-dashboard" id="toc-interactive-dashboard" class="nav-link" data-scroll-target="#interactive-dashboard"><span class="header-section-number">3.4</span> Interactive dashboard</a></li>
+  </ul></li>
+  <li><a href="#future-work-next-steps" id="toc-future-work-next-steps" class="nav-link" data-scroll-target="#future-work-next-steps"><span class="header-section-number">4</span> Future Work / Next Steps</a></li>
+  <li><a href="#data-and-code-availability" id="toc-data-and-code-availability" class="nav-link" data-scroll-target="#data-and-code-availability"><span class="header-section-number">5</span> Data and Code Availability</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
+  </ul>
+<div class="quarto-alternate-notebooks"><h2>Notebooks</h2><ul><li><a href="index-preview.html"><i class="bi bi-journal-code"></i>Article Notebook</a></li></ul></div></nav>
+</div>
+<div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+</div>
+<main class="content quarto-banner-title-block" id="quarto-document-content">
+
+
+
+  
+
+
+<section id="introduction" class="level2" data-number="1">
+<h2 data-number="1" class="anchored" data-anchor-id="introduction"><span class="header-section-number">1</span> Introduction</h2>
+<p>Homeless shelters plan beds, staff shifts, meals, and hygiene supplies days in advance, but they usually do it from intuition or from daily point-in-time reports that are hard to view as a trend. New York City’s Department of Homeless Services publishes a nightly census report <span class="citation" data-cites="nycdhs">(<a href="#ref-nycdhs" role="doc-biblioref">NYC Department of Homeless Services 2026</a>)</span>, but each PDF is overwritten the next day, so the history is not easy to explore.</p>
+<p>This project asks two questions:</p>
+<ol type="1">
+<li><strong>How does the shelter population vary over time,</strong> by day and by month?</li>
+<li><strong>How do those patterns differ across household groups:</strong> single adults, families with children, and young adults?</li>
+</ol>
+<p>We answer them for a shelter operator. The deliverable is a dashboard that turns an operational intake log into the numbers a staff planner needs: typical load, peaks, and how much the load moves.</p>
+<p>We treat the historical log as a case study for a live system. Intake records arrive continuously in an OLTP database, and our Spark pipeline is the batch job that turns them into analysis-ready (OLAP) tables.</p>
+</section>
+<section id="data-and-methods" class="level2" data-number="2">
+<h2 data-number="2" class="anchored" data-anchor-id="data-and-methods"><span class="header-section-number">2</span> Data and Methods</h2>
+<section id="data" class="level3" data-number="2.1">
+<h3 data-number="2.1" class="anchored" data-anchor-id="data"><span class="header-section-number">2.1</span> Data</h3>
+<p>The dataset is the synthetic NYC Homeless Shelter intake log prepared for DSAN 6000 <span class="citation" data-cites="dsan6000shelters">(<a href="#ref-dsan6000shelters" role="doc-biblioref">Jacobs 2026</a>)</span>. It is a single 4.06 GB CSV at <code>s3://dsan6000-final/nyc-shelters/intake_log.csv</code>. Each row is one initial intake of a household, with 26 columns:</p>
+<ul>
+<li>client demographics and household type</li>
+<li>presenting reason and prior living situation</li>
+<li>employment and income status</li>
+<li>immediate needs and a recommended referral</li>
+<li>a scheduled follow-up date</li>
+<li>a free-text intake note</li>
+<li>a Base64-encoded intake photo</li>
+</ul>
+<p>Two features of the raw file shaped the pipeline:</p>
+<ul>
+<li>The free-text <code>intake_note</code> field spans multiple lines inside quotes. The CSV must be parsed with <code>multiLine</code> and <code>"</code> escaping.</li>
+<li>Most of the file’s bytes are the Base64 photo column. We drop it at ingestion, which shrinks the data to a small fraction of its raw size without losing any analytic content.</li>
+</ul>
+</section>
+<section id="spark-pipeline" class="level3" data-number="2.2">
+<h3 data-number="2.2" class="anchored" data-anchor-id="spark-pipeline"><span class="header-section-number">2.2</span> Spark pipeline</h3>
+<p>All processing ran on a Spark 4.3 standalone cluster deployed on AWS EC2 <span class="citation" data-cites="zaharia2012rdd">(<a href="#ref-zaharia2012rdd" role="doc-biblioref">Zaharia et al. 2012</a>)</span>, following the setup from class. The master is at <code>spark://172.31.39.160:7077</code>, and workers register against it. The pipeline is four PySpark jobs in <code>src/</code>, in a bronze, silver, gold layout:</p>
+<div id="tbl-pipeline" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-pipeline-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;1: Pipeline stages. Steps 1–3 run on the Spark cluster.
+</figcaption>
+<div aria-describedby="tbl-pipeline-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Step</th>
+<th>Script</th>
+<th>Input</th>
+<th>Output</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td><code>01_ingest.py</code></td>
+<td>raw CSV (4.06 GB)</td>
+<td><code>bronze/intakes.parquet</code></td>
+<td>Parse multi-line CSV with every column as a string, drop the photo, store as columnar Parquet</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td><code>02_clean.py</code></td>
+<td>bronze</td>
+<td><code>silver/intakes.parquet</code>, <code>outputs/data_quality.csv</code></td>
+<td>Cast types, run data-quality checks, drop constant columns, derive <code>persons</code> and the modeled stay</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td><code>03_aggregate.py</code></td>
+<td>silver</td>
+<td><code>outputs/*.csv</code></td>
+<td>Daily intakes, modeled nightly census, monthly and day-of-week summaries, intake mix</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td><code>04_figures.py</code>, <code>05_dashboard.py</code></td>
+<td>gold CSVs</td>
+<td><code>images/</code>, <code>dashboard.html</code></td>
+<td>Static figures and the interactive dashboard</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>Ingestion reads every field as a string on purpose. Casting happens in step 2, where each failed cast is counted, so a malformed record shows up as a data-quality count instead of silently becoming <code>null</code>.</p>
+<p><strong>Modeling occupancy from an intake log.</strong> The log records arrivals but no exits; the course vignette notes that active records would carry a <code>9999-12-31</code> exit date in a full SCD2 table. We therefore model each household as present on every night from <code>intake_date</code> up to, but not including, <code>follow_up_target_date</code>. That target is 2, 3, 5, or 7 days after intake. In Spark, each stay is expanded into its nights with <code>explode(sequence(start, end))</code>, and the nights are grouped by date and household type.</p>
+<p>People are counted as one primary client plus <code>children_count</code>. This follows our proposal’s rule that a family with five children contributes six people, including the adult. Missing child counts would be flagged as unknown, not set to zero, though none occurred. Every date in the range is crossed with every group, so days with no records appear as explicit zeros (gaps) rather than disappearing.</p>
+</section>
+<section id="exploratory-data-analysis" class="level3" data-number="2.3">
+<h3 data-number="2.3" class="anchored" data-anchor-id="exploratory-data-analysis"><span class="header-section-number">2.3</span> Exploratory data analysis</h3>
+<p>The data-quality checks (<a href="#tbl-dq" class="quarto-xref">Table&nbsp;2</a>) found the log to be unusually clean:</p>
+<ul>
+<li><strong>No problems:</strong> there were no nulls or blanks in any column, no duplicate <code>intake_id</code>s or duplicate rows, and no failed numeric or date casts.</li>
+<li><strong>Internally consistent:</strong> every <code>follow_up_target_date</code> equals <code>intake_date + follow_up_days</code>, and every <code>note_word_count</code> matches the note’s actual length.</li>
+<li><strong>Household types match child counts:</strong> every “Family with children” household has 1–3 children, and no other household type has any.</li>
+<li><strong>Six columns carry no information:</strong> each holds a single value for every record. They are <code>synthetic_data</code>, <code>program_type</code> (always <em>Emergency Shelter</em>), <code>contact_type</code> (always <em>Initial Intake</em>), <code>referral_status</code> (always <em>Discussed, not confirmed</em>), <code>housing_eligibility_verified</code> (always false), and <code>staff_role</code>.</li>
+</ul>
+<div class="cell" data-execution_count="1">
+<div id="tbl-dq" class="cell quarto-float quarto-figure quarto-figure-center anchored" data-execution_count="1">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-dq-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;2: Data-quality checks from <code>02_clean.py</code> (non-zero results only; every other check returned 0).
+</figcaption>
+<div aria-describedby="tbl-dq-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output cell-output-display" data-execution_count="1">
+<style type="text/css">
+</style>
+
+<table id="T_0d07e" class="do-not-create-environment cell caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th id="T_0d07e_level0_col0" class="col_heading level0 col0" data-quarto-table-cell-role="th">Check</th>
+<th id="T_0d07e_level0_col1" class="col_heading level0 col1" data-quarto-table-cell-role="th">Result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td id="T_0d07e_row0_col0" class="data row0 col0">rows</td>
+<td id="T_0d07e_row0_col1" class="data row0 col1">111000</td>
+</tr>
+<tr class="even">
+<td id="T_0d07e_row1_col0" class="data row1 col0">distinct intake_id</td>
+<td id="T_0d07e_row1_col1" class="data row1 col1">111000</td>
+</tr>
+<tr class="odd">
+<td id="T_0d07e_row2_col0" class="data row2 col0">constant columns (dropped): synthetic_data, program_type, contact_type, referral_status, housing_eligibility_verified, staff_role</td>
+<td id="T_0d07e_row2_col1" class="data row2 col1">6</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+<a class="quarto-notebook-link" id="nblink-1" href="index-preview.html">Source: Article Notebook</a></div>
+<p>The categorical fields are suspiciously balanced, which is a sign of a templated generator rather than real administrative data:</p>
+<ul>
+<li>Each of the 10 presenting reasons, primary barriers, and potential referrals appears exactly 11,100 times.</li>
+<li>Those three fields form exactly 10 fixed combinations.</li>
+</ul>
+<p>For that reason we do not interpret the reasons or referrals as substantive findings. The variation that matters for planning is in <strong>volume over time and across household groups</strong>, which is where we focus.</p>
+<div id="fig-mix" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-mix-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="images/fig-mix.png" class="lightbox" data-gallery="quarto-lightbox-gallery-1" title="Figure&nbsp;1: Intake composition by household type. Single adults dominate every category; prior living situation and employment status are spread evenly across their categories."><img src="images/fig-mix.png" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-mix-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: Intake composition by household type. Single adults dominate every category; prior living situation and employment status are spread evenly across their categories.
+</figcaption>
+</figure>
+</div>
+<div id="fig-age" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-age-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="images/fig-age.png" class="lightbox" data-gallery="quarto-lightbox-gallery-2" title="Figure&nbsp;2: Age of primary client by household type. Heads of families with children are 23–48; single and young adults span 18–70."><img src="images/fig-age.png" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-age-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: Age of primary client by household type. Heads of families with children are 23–48; single and young adults span 18–70.
+</figcaption>
+</figure>
+</div>
+</section>
+</section>
+<section id="results" class="level2" data-number="3">
+<h2 data-number="3" class="anchored" data-anchor-id="results"><span class="header-section-number">3</span> Results</h2>
+<section id="how-the-shelter-population-varies-over-time" class="level3" data-number="3.1">
+<h3 data-number="3.1" class="anchored" data-anchor-id="how-the-shelter-population-varies-over-time"><span class="header-section-number">3.1</span> How the shelter population varies over time</h3>
+<p><a href="#fig-census" class="quarto-xref">Figure&nbsp;3</a> shows the modeled nightly census.</p>
+<ul>
+<li><strong>Steady state:</strong> after a one-week warm-up (stays that began before logging started are missing) the population is close to steady for nine months. It averages <strong>2,437 people</strong> per night, with a standard deviation of 71.</li>
+<li><strong>Range:</strong> the total ranges from 2,241 (20 March) to 2,636 (27 May).</li>
+<li><strong>Tail:</strong> the drop after 11 November is an artifact. No intakes were logged after that date, so stays expire with no new arrivals to replace them.</li>
+</ul>
+<div id="fig-census" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-census-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="images/fig-census.png" class="lightbox" data-gallery="quarto-lightbox-gallery-3" title="Figure&nbsp;3: Modeled nightly shelter census by household type. Shaded regions are the warm-up week and the post-logging tail, where the model is biased low."><img src="images/fig-census.png" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-census-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;3: Modeled nightly shelter census by household type. Shaded regions are the warm-up week and the post-logging tail, where the model is biased low.
+</figcaption>
+</figure>
+</div>
+<p>Daily intakes (<a href="#fig-intakes" class="quarto-xref">Figure&nbsp;4</a>) average 573 people: 286 single adults, 246 people in families, and 41 young adults. They show no trend or seasonality over the period.</p>
+<div id="fig-intakes" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-intakes-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="images/fig-intakes.png" class="lightbox" data-gallery="quarto-lightbox-gallery-4" title="Figure&nbsp;4: People entering shelter per day (thin lines) with a centered 7-day rolling mean (thick lines)."><img src="images/fig-intakes.png" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-intakes-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;4: People entering shelter per day (thin lines) with a centered 7-day rolling mean (thick lines).
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="how-patterns-differ-across-groups" class="level3" data-number="3.2">
+<h3 data-number="3.2" class="anchored" data-anchor-id="how-patterns-differ-across-groups"><span class="header-section-number">3.2</span> How patterns differ across groups</h3>
+<div id="tbl-census" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-census-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;3: Steady-state modeled census (21 Feb – 11 Nov 2026), in persons.
+</figcaption>
+<div aria-describedby="tbl-census-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 11%">
+<col style="width: 15%">
+<col style="width: 15%">
+<col style="width: 15%">
+<col style="width: 15%">
+<col style="width: 15%">
+<col style="width: 11%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Household type</th>
+<th style="text-align: right;">Mean nightly census</th>
+<th style="text-align: right;">Std. dev.</th>
+<th style="text-align: right;">CV</th>
+<th style="text-align: right;">Min</th>
+<th style="text-align: right;">Max</th>
+<th>Peak date</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Single adult</td>
+<td style="text-align: right;">1,217</td>
+<td style="text-align: right;">40</td>
+<td style="text-align: right;">3.3%</td>
+<td style="text-align: right;">1,086</td>
+<td style="text-align: right;">1,324</td>
+<td>2026-05-13</td>
+</tr>
+<tr class="even">
+<td>Family with children</td>
+<td style="text-align: right;">1,045</td>
+<td style="text-align: right;">62</td>
+<td style="text-align: right;">5.9%</td>
+<td style="text-align: right;">865</td>
+<td style="text-align: right;">1,214</td>
+<td>2026-10-09</td>
+</tr>
+<tr class="odd">
+<td>Young adult</td>
+<td style="text-align: right;">174</td>
+<td style="text-align: right;">14</td>
+<td style="text-align: right;">7.9%</td>
+<td style="text-align: right;">143</td>
+<td style="text-align: right;">217</td>
+<td>2026-02-23</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>Single adults are the largest group and the most predictable. <strong>Families with children are nearly as large in persons but almost twice as volatile.</strong> Each family intake adds 2–4 people at once, so random variation in the number of family arrivals moves the census in bigger jumps. Young adults have the highest relative variation, but in absolute terms it is small (±14 people).</p>
+<p>For staffing and supplies, the gap between the mean and the peak is the buffer to plan for:</p>
+<ul>
+<li>about <strong>+110 single adults</strong></li>
+<li>about <strong>+170 people in families</strong></li>
+<li>about <strong>+40 young adults</strong></li>
+</ul>
+<p>Beyond the buffer:</p>
+<ul>
+<li><strong>Family-specific supplies,</strong> such as cribs, children’s meals, and family rooms, need the largest margin relative to typical demand.</li>
+<li><strong>Immediate-needs requests</strong> are split almost evenly across clothing, meals, phone access, laundry, hygiene supplies, transportation, benefits screening, and ID replacement, at about 55,000 requests each. None of them stands out as a bottleneck.</li>
+</ul>
+</section>
+<section id="day-of-week" class="level3" data-number="3.3">
+<h3 data-number="3.3" class="anchored" data-anchor-id="day-of-week"><span class="header-section-number">3.3</span> Day of week</h3>
+<p>The proposal asked about time of day. The log records only dates, so we use day of week as the finest available resolution (<a href="#fig-dow" class="quarto-xref">Figure&nbsp;5</a>).</p>
+<ul>
+<li><strong>Single adults:</strong> intakes are flat across the week (283–289 per day).</li>
+<li><strong>Families:</strong> intakes are about 7% higher on <strong>Sunday and Monday</strong> (255–256 people) than on Saturday and Tuesday (237–239).</li>
+</ul>
+<p>This is a modest effect, but it is the one weekly pattern large enough to matter for scheduling family intake staff.</p>
+<div id="fig-dow" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-dow-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="images/fig-dow.png" class="lightbox" data-gallery="quarto-lightbox-gallery-5" title="Figure&nbsp;5: Average people entering per day, by day of week and household type (steady-state period only)."><img src="images/fig-dow.png" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-dow-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;5: Average people entering per day, by day of week and household type (steady-state period only).
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="interactive-dashboard" class="level3" data-number="3.4">
+<h3 data-number="3.4" class="anchored" data-anchor-id="interactive-dashboard"><span class="header-section-number">3.4</span> Interactive dashboard</h3>
+<p>The dashboard (<a href="dashboard.html"><code>dashboard.html</code></a>) lets staff:</p>
+<ul>
+<li>choose a date range, with date inputs or a range slider</li>
+<li>select household groups and an “All groups” total</li>
+<li>switch the metric between people, households, or children in shelter, and people or households entering</li>
+<li>switch between daily and monthly-average views</li>
+</ul>
+<p>A summary table updates with each selection. It shows the average daily count, the highest daily count and its date, the lowest daily count, and the number of days. The biased edges of the series are shaded and explained rather than hidden.</p>
+<iframe src="dashboard.html" width="100%" height="900" style="border:1px solid #ddd;border-radius:8px"></iframe>
+</section>
+</section>
+<section id="future-work-next-steps" class="level2" data-number="4">
+<h2 data-number="4" class="anchored" data-anchor-id="future-work-next-steps"><span class="header-section-number">4</span> Future Work / Next Steps</h2>
+<ul>
+<li><strong>Real exits.</strong> Replacing the modeled stay with real exit records would turn the census from an estimate into a count. Those would be SCD2 rows with a <code>9999-12-31</code> sentinel for still-active stays. The pipeline already isolates the stay definition in one column (<code>stay_end</code>), so this is a one-line change.</li>
+<li><strong>Incremental processing.</strong> In production, new intakes would land continuously. Partitioning the silver table by <code>intake_date</code> and recomputing only the affected nights would let the job run nightly without rescanning history.</li>
+<li><strong>Forecasting.</strong> Given the stable level and small day-of-week effect, a simple seasonal-naive or exponential-smoothing forecast per group would likely be enough to give staff a 7-day-ahead planning number with prediction intervals.</li>
+<li><strong>Per-shelter breakdowns.</strong> The synthetic log has no shelter identifier. With one, the same aggregates could rank shelters by load and answer the vignette’s question of which shelters are fullest on which days.</li>
+</ul>
+</section>
+<section id="data-and-code-availability" class="level2" data-number="5">
+<h2 data-number="5" class="anchored" data-anchor-id="data-and-code-availability"><span class="header-section-number">5</span> Data and Code Availability</h2>
+<p>All code is in the <a href="https://github.com/andrewmoy3/dsan-6000-final-project">project GitHub repository</a>: Spark jobs in <code>src/</code>, aggregated outputs in <code>outputs/</code>, and figures in <code>images/</code>. The raw data is publicly readable at <code>s3://dsan6000-final/nyc-shelters/intake_log.csv</code>. To reproduce, start a Spark standalone master and workers, download the CSV to <code>data/raw/</code>, and run <code>src/01_ingest.py</code> through <code>src/05_dashboard.py</code> in order.</p>
+</section>
+<section id="references" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="references">References</h2>
+<div id="refs" class="references csl-bib-body hanging-indent" data-entry-spacing="0" role="list">
+<div id="ref-dsan6000shelters" class="csl-entry" role="listitem">
+Jacobs, Jeff. 2026. <span>“<span>NYC Homeless Shelter Reports</span> (DSAN 6000 Final Project Dataset).”</span> <a href="https://jjacobs.me/dsan6000/final-project/nyc-shelters/" class="uri">https://jjacobs.me/dsan6000/final-project/nyc-shelters/</a>.
+</div>
+<div id="ref-nycdhs" class="csl-entry" role="listitem">
+NYC Department of Homeless Services. 2026. <span>“Stats and Reports.”</span> <a href="https://www.nyc.gov/site/dhs/about/stats-and-reports.page" class="uri">https://www.nyc.gov/site/dhs/about/stats-and-reports.page</a>.
+</div>
+<div id="ref-zaharia2012rdd" class="csl-entry" role="listitem">
+Zaharia, Matei, Mosharaf Chowdhury, Tathagata Das, Ankur Dave, Justin Ma, Murphy McCauly, Michael J. Franklin, Scott Shenker, and Ion Stoica. 2012. <span>“Resilient Distributed Datasets: A Fault-Tolerant Abstraction for in-Memory Cluster Computing.”</span> In <em>9th USENIX Symposium on Networked Systems Design and Implementation (NSDI 12)</em>, 15–28.
+</div>
+</div>
+</section>
+
+</main>
+<!-- /main column -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+<script>var lightboxQuarto = GLightbox({"closeEffect":"zoom","descPosition":"bottom","loop":false,"openEffect":"zoom","selector":".lightbox"});
+(function() {
+  let previousOnload = window.onload;
+  window.onload = () => {
+    if (previousOnload) {
+      previousOnload();
+    }
+    lightboxQuarto.on('slide_before_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      const href = trigger.getAttribute('href');
+      if (href !== null) {
+        const imgEl = window.document.querySelector(`a[href="${href}"] img`);
+        if (imgEl !== null) {
+          const srcAttr = imgEl.getAttribute("src");
+          if (srcAttr && srcAttr.startsWith("data:")) {
+            slideConfig.href = srcAttr;
+          }
+        }
+      } 
+    });
+  
+    lightboxQuarto.on('slide_after_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(slideNode);
+      }
+    });
+  
+  };
+  
+})();
+          </script>
+
+
+
+
+</body></html>

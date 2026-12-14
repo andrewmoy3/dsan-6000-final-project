@@ -1,0 +1,769 @@
+% Options for packages loaded elsewhere
+% Options for packages loaded elsewhere
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{hyphens}{url}
+\PassOptionsToPackage{dvipsnames,svgnames,x11names}{xcolor}
+%
+\documentclass[
+  letterpaper,
+  DIV=11,
+  numbers=noendperiod]{scrartcl}
+\usepackage{xcolor}
+\usepackage{amsmath,amssymb}
+\setcounter{secnumdepth}{-\maxdimen} % remove section numbering
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{textcomp} % provide euro and other symbols
+\else % if luatex or xetex
+  \usepackage{unicode-math} % this also loads fontspec
+  \defaultfontfeatures{Scale=MatchLowercase}
+  \defaultfontfeatures[\rmfamily]{Ligatures=TeX,Scale=1}
+\fi
+\usepackage{lmodern}
+\ifPDFTeX\else
+  % xetex/luatex font selection
+\fi
+% Use upquote if available, for straight quotes in verbatim environments
+\IfFileExists{upquote.sty}{\usepackage{upquote}}{}
+\IfFileExists{microtype.sty}{% use microtype if available
+  \usepackage[]{microtype}
+  \UseMicrotypeSet[protrusion]{basicmath} % disable protrusion for tt fonts
+}{}
+\makeatletter
+\@ifundefined{KOMAClassName}{% if non-KOMA class
+  \IfFileExists{parskip.sty}{%
+    \usepackage{parskip}
+  }{% else
+    \setlength{\parindent}{0pt}
+    \setlength{\parskip}{6pt plus 2pt minus 1pt}}
+}{% if KOMA class
+  \KOMAoptions{parskip=half}}
+\makeatother
+% Make \paragraph and \subparagraph free-standing
+\makeatletter
+\ifx\paragraph\undefined\else
+  \let\oldparagraph\paragraph
+  \renewcommand{\paragraph}{
+    \@ifstar
+      \xxxParagraphStar
+      \xxxParagraphNoStar
+  }
+  \newcommand{\xxxParagraphStar}[1]{\oldparagraph*{#1}\mbox{}}
+  \newcommand{\xxxParagraphNoStar}[1]{\oldparagraph{#1}\mbox{}}
+\fi
+\ifx\subparagraph\undefined\else
+  \let\oldsubparagraph\subparagraph
+  \renewcommand{\subparagraph}{
+    \@ifstar
+      \xxxSubParagraphStar
+      \xxxSubParagraphNoStar
+  }
+  \newcommand{\xxxSubParagraphStar}[1]{\oldsubparagraph*{#1}\mbox{}}
+  \newcommand{\xxxSubParagraphNoStar}[1]{\oldsubparagraph{#1}\mbox{}}
+\fi
+\makeatother
+
+
+\usepackage{longtable,booktabs,array}
+\usepackage{calc} % for calculating minipage widths
+% Correct order of tables after \paragraph or \subparagraph
+\usepackage{etoolbox}
+\makeatletter
+\patchcmd\longtable{\par}{\if@noskipsec\mbox{}\fi\par}{}{}
+\makeatother
+% Allow footnotes in longtable head/foot
+\IfFileExists{footnotehyper.sty}{\usepackage{footnotehyper}}{\usepackage{footnote}}
+\makesavenoteenv{longtable}
+\usepackage{graphicx}
+\makeatletter
+\newsavebox\pandoc@box
+\newcommand*\pandocbounded[1]{% scales image to fit in text height/width
+  \sbox\pandoc@box{#1}%
+  \Gscale@div\@tempa{\textheight}{\dimexpr\ht\pandoc@box+\dp\pandoc@box\relax}%
+  \Gscale@div\@tempb{\linewidth}{\wd\pandoc@box}%
+  \ifdim\@tempb\p@<\@tempa\p@\let\@tempa\@tempb\fi% select the smaller of both
+  \ifdim\@tempa\p@<\p@\scalebox{\@tempa}{\usebox\pandoc@box}%
+  \else\usebox{\pandoc@box}%
+  \fi%
+}
+% Set default figure placement to htbp
+\def\fps@figure{htbp}
+\makeatother
+
+
+% definitions for citeproc citations
+\NewDocumentCommand\citeproctext{}{}
+\NewDocumentCommand\citeproc{mm}{%
+  \begingroup\def\citeproctext{#2}\cite{#1}\endgroup}
+\makeatletter
+ % allow citations to break across lines
+ \let\@cite@ofmt\@firstofone
+ % avoid brackets around text for \cite:
+ \def\@biblabel#1{}
+ \def\@cite#1#2{{#1\if@tempswa , #2\fi}}
+\makeatother
+\newlength{\cslhangindent}
+\setlength{\cslhangindent}{1.5em}
+\newlength{\csllabelwidth}
+\setlength{\csllabelwidth}{3em}
+\newenvironment{CSLReferences}[2] % #1 hanging-indent, #2 entry-spacing
+ {\begin{list}{}{%
+  \setlength{\itemindent}{0pt}
+  \setlength{\leftmargin}{0pt}
+  \setlength{\parsep}{0pt}
+  % turn on hanging indent if param 1 is 1
+  \ifodd #1
+   \setlength{\leftmargin}{\cslhangindent}
+   \setlength{\itemindent}{-1\cslhangindent}
+  \fi
+  % set entry spacing
+  \setlength{\itemsep}{#2\baselineskip}}}
+ {\end{list}}
+\usepackage{calc}
+\newcommand{\CSLBlock}[1]{\hfill\break\parbox[t]{\linewidth}{\strut\ignorespaces#1\strut}}
+\newcommand{\CSLLeftMargin}[1]{\parbox[t]{\csllabelwidth}{\strut#1\strut}}
+\newcommand{\CSLRightInline}[1]{\parbox[t]{\linewidth - \csllabelwidth}{\strut#1\strut}}
+\newcommand{\CSLIndent}[1]{\hspace{\cslhangindent}#1}
+
+
+
+\setlength{\emergencystretch}{3em} % prevent overfull lines
+
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+
+
+
+ 
+
+
+\KOMAoption{captions}{tableheading}
+\makeatletter
+\@ifpackageloaded{caption}{}{\usepackage{caption}}
+\AtBeginDocument{%
+\ifdefined\contentsname
+  \renewcommand*\contentsname{Table of contents}
+\else
+  \newcommand\contentsname{Table of contents}
+\fi
+\ifdefined\listfigurename
+  \renewcommand*\listfigurename{List of Figures}
+\else
+  \newcommand\listfigurename{List of Figures}
+\fi
+\ifdefined\listtablename
+  \renewcommand*\listtablename{List of Tables}
+\else
+  \newcommand\listtablename{List of Tables}
+\fi
+\ifdefined\figurename
+  \renewcommand*\figurename{Figure}
+\else
+  \newcommand\figurename{Figure}
+\fi
+\ifdefined\tablename
+  \renewcommand*\tablename{Table}
+\else
+  \newcommand\tablename{Table}
+\fi
+}
+\@ifpackageloaded{float}{}{\usepackage{float}}
+\floatstyle{ruled}
+\@ifundefined{c@chapter}{\newfloat{codelisting}{h}{lop}}{\newfloat{codelisting}{h}{lop}[chapter]}
+\floatname{codelisting}{Listing}
+\newcommand*\listoflistings{\listof{codelisting}{List of Listings}}
+\makeatother
+\makeatletter
+\makeatother
+\makeatletter
+\@ifpackageloaded{caption}{}{\usepackage{caption}}
+\@ifpackageloaded{subcaption}{}{\usepackage{subcaption}}
+\makeatother
+\usepackage{bookmark}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{} % add URL line breaks if available
+\urlstyle{same}
+\hypersetup{
+  pdftitle={How Full Are NYC Shelters? A Spark Pipeline and Dashboard for Planning Shelter Staffing and Supplies},
+  pdfauthor={Andrew Moy; Will Giebel},
+  colorlinks=true,
+  linkcolor={blue},
+  filecolor={Maroon},
+  citecolor={Blue},
+  urlcolor={Blue},
+  pdfcreator={LaTeX via pandoc}}
+
+
+\title{How Full Are NYC Shelters? A Spark Pipeline and Dashboard for
+Planning Shelter Staffing and Supplies}
+\author{Andrew Moy \and Will Giebel}
+\date{2026-12-13}
+\begin{document}
+\maketitle
+\begin{abstract}
+Shelter operators plan staffing, meals, and supplies around how many
+people they expect to serve, yet the data they collect is usually an
+operational (OLTP) intake log rather than a ready-made count of who is
+in the building each night. Using the synthetic NYC Homeless Shelter
+intake log provided for DSAN 6000 (111,000 intakes, a 4.06 GB CSV in S3,
+14 February to 11 November 2026), we build an analysis pipeline on a
+Spark standalone cluster. It converts the raw append-only log into
+clean, columnar tables and then into daily, monthly, and day-of-week
+summaries by household type. Because the log records arrivals but not
+exits, we model each household's stay as running from its intake date to
+its scheduled follow-up date, and we count every child (a family with
+three children contributes four people). Records with unknown
+composition would be treated as unknown rather than as zero.
+
+The data proved unusually clean. There were no missing values, duplicate
+intakes, or malformed dates, and six columns were constant and could be
+dropped. The modeled census is stable: on a typical night about 2,440
+people are in shelter (1,217 single adults, 1,045 people in families
+with children, and 174 young adults), and the total varies by only about
+3\% day to day. Families are the most volatile group (coefficient of
+variation 5.9\% vs.~3.3\% for single adults), which makes them the group
+that most needs a planning buffer. Day-of-week effects are small. Family
+intakes run about 7\% higher on Sunday and Monday than on Saturday,
+while single-adult intakes are flat across the week.
+
+The main deliverable is an interactive dashboard. Shelter staff can
+choose a date range, metric, and household groups, switch between daily
+and monthly views, and see the average daily count, the peak count, and
+the date of the peak. It flags the edges of the log, where modeled
+counts are biased, rather than hiding them. The pipeline is written to
+be re-run as new intake records stream into the same schema.
+\end{abstract}
+
+
+\subsection{Introduction}\label{introduction}
+
+Homeless shelters plan beds, staff shifts, meals, and hygiene supplies
+days in advance, but they usually do it from intuition or from daily
+point-in-time reports that are hard to view as a trend. New York City's
+Department of Homeless Services publishes a nightly census report (NYC
+Department of Homeless Services 2026), but each PDF is overwritten the
+next day, so the history is not easy to explore.
+
+This project asks two questions:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{How does the shelter population vary over time,} by day and by
+  month?
+\item
+  \textbf{How do those patterns differ across household groups:} single
+  adults, families with children, and young adults?
+\end{enumerate}
+
+We answer them for a shelter operator. The deliverable is a dashboard
+that turns an operational intake log into the numbers a staff planner
+needs: typical load, peaks, and how much the load moves.
+
+We treat the historical log as a case study for a live system. Intake
+records arrive continuously in an OLTP database, and our Spark pipeline
+is the batch job that turns them into analysis-ready (OLAP) tables.
+
+\subsection{Data and Methods}\label{data-and-methods}
+
+\subsubsection{Data}\label{data}
+
+The dataset is the synthetic NYC Homeless Shelter intake log prepared
+for DSAN 6000 (Jacobs 2026). It is a single 4.06 GB CSV at
+\texttt{s3://dsan6000-final/nyc-shelters/intake\_log.csv}. Each row is
+one initial intake of a household, with 26 columns:
+
+\begin{itemize}
+\tightlist
+\item
+  client demographics and household type
+\item
+  presenting reason and prior living situation
+\item
+  employment and income status
+\item
+  immediate needs and a recommended referral
+\item
+  a scheduled follow-up date
+\item
+  a free-text intake note
+\item
+  a Base64-encoded intake photo
+\end{itemize}
+
+Two features of the raw file shaped the pipeline:
+
+\begin{itemize}
+\tightlist
+\item
+  The free-text \texttt{intake\_note} field spans multiple lines inside
+  quotes. The CSV must be parsed with \texttt{multiLine} and \texttt{"}
+  escaping.
+\item
+  Most of the file's bytes are the Base64 photo column. We drop it at
+  ingestion, which shrinks the data to a small fraction of its raw size
+  without losing any analytic content.
+\end{itemize}
+
+\subsubsection{Spark pipeline}\label{spark-pipeline}
+
+All processing ran on a Spark 4.3 standalone cluster deployed on AWS EC2
+(Zaharia et al. 2012), following the setup from class. The master is at
+\texttt{spark://172.31.39.160:7077}, and workers register against it.
+The pipeline is four PySpark jobs in \texttt{src/}, in a bronze, silver,
+gold layout:
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}@{}}
+\caption{Pipeline stages. Steps 1--3 run on the Spark
+cluster.}\label{tbl-pipeline}\tabularnewline
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Step
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Script
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Input
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Output
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Purpose
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Step
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Script
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Input
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Output
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Purpose
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+1 & \texttt{01\_ingest.py} & raw CSV (4.06 GB) &
+\texttt{bronze/intakes.parquet} & Parse multi-line CSV with every column
+as a string, drop the photo, store as columnar Parquet \\
+2 & \texttt{02\_clean.py} & bronze & \texttt{silver/intakes.parquet},
+\texttt{outputs/data\_quality.csv} & Cast types, run data-quality
+checks, drop constant columns, derive \texttt{persons} and the modeled
+stay \\
+3 & \texttt{03\_aggregate.py} & silver & \texttt{outputs/*.csv} & Daily
+intakes, modeled nightly census, monthly and day-of-week summaries,
+intake mix \\
+4 & \texttt{04\_figures.py}, \texttt{05\_dashboard.py} & gold CSVs &
+\texttt{images/}, \texttt{dashboard.html} & Static figures and the
+interactive dashboard \\
+\end{longtable}
+
+Ingestion reads every field as a string on purpose. Casting happens in
+step 2, where each failed cast is counted, so a malformed record shows
+up as a data-quality count instead of silently becoming \texttt{null}.
+
+\textbf{Modeling occupancy from an intake log.} The log records arrivals
+but no exits; the course vignette notes that active records would carry
+a \texttt{9999-12-31} exit date in a full SCD2 table. We therefore model
+each household as present on every night from \texttt{intake\_date} up
+to, but not including, \texttt{follow\_up\_target\_date}. That target is
+2, 3, 5, or 7 days after intake. In Spark, each stay is expanded into
+its nights with \texttt{explode(sequence(start,\ end))}, and the nights
+are grouped by date and household type.
+
+People are counted as one primary client plus \texttt{children\_count}.
+This follows our proposal's rule that a family with five children
+contributes six people, including the adult. Missing child counts would
+be flagged as unknown, not set to zero, though none occurred. Every date
+in the range is crossed with every group, so days with no records appear
+as explicit zeros (gaps) rather than disappearing.
+
+\subsubsection{Exploratory data
+analysis}\label{exploratory-data-analysis}
+
+The data-quality checks (Table~\ref{tbl-dq}) found the log to be
+unusually clean:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{No problems:} there were no nulls or blanks in any column, no
+  duplicate \texttt{intake\_id}s or duplicate rows, and no failed
+  numeric or date casts.
+\item
+  \textbf{Internally consistent:} every
+  \texttt{follow\_up\_target\_date} equals
+  \texttt{intake\_date\ +\ follow\_up\_days}, and every
+  \texttt{note\_word\_count} matches the note's actual length.
+\item
+  \textbf{Household types match child counts:} every ``Family with
+  children'' household has 1--3 children, and no other household type
+  has any.
+\item
+  \textbf{Six columns carry no information:} each holds a single value
+  for every record. They are \texttt{synthetic\_data},
+  \texttt{program\_type} (always \emph{Emergency Shelter}),
+  \texttt{contact\_type} (always \emph{Initial Intake}),
+  \texttt{referral\_status} (always \emph{Discussed, not confirmed}),
+  \texttt{housing\_eligibility\_verified} (always false), and
+  \texttt{staff\_role}.
+\end{itemize}
+
+\begin{longtable}[]{@{}ll@{}}
+
+\caption{\label{tbl-dq}Data-quality checks from \texttt{02\_clean.py}
+(non-zero results only; every other check returned 0).}
+
+\tabularnewline
+
+\caption{}\label{T_863c1}\tabularnewline
+\toprule\noalign{}
+Check & Result \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+Check & Result \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+rows & 111000 \\
+distinct intake\_id & 111000 \\
+constant columns (dropped): synthetic\_data, program\_type,
+contact\_type, referral\_status, housing\_eligibility\_verified,
+staff\_role & 6 \\
+
+\end{longtable}
+
+\textsubscript{Source:
+\href{https://andrewmoy3.github.io/dsan-6000-final-project/index.qmd.html}{Article
+Notebook}}
+
+The categorical fields are suspiciously balanced, which is a sign of a
+templated generator rather than real administrative data:
+
+\begin{itemize}
+\tightlist
+\item
+  Each of the 10 presenting reasons, primary barriers, and potential
+  referrals appears exactly 11,100 times.
+\item
+  Those three fields form exactly 10 fixed combinations.
+\end{itemize}
+
+For that reason we do not interpret the reasons or referrals as
+substantive findings. The variation that matters for planning is in
+\textbf{volume over time and across household groups}, which is where we
+focus.
+
+\begin{figure}
+
+\centering{
+
+\pandocbounded{\includegraphics[keepaspectratio]{images/fig-mix.png}}
+
+}
+
+\caption{\label{fig-mix}Intake composition by household type. Single
+adults dominate every category; prior living situation and employment
+status are spread evenly across their categories.}
+
+\end{figure}%
+
+\begin{figure}
+
+\centering{
+
+\pandocbounded{\includegraphics[keepaspectratio]{images/fig-age.png}}
+
+}
+
+\caption{\label{fig-age}Age of primary client by household type. Heads
+of families with children are 23--48; single and young adults span
+18--70.}
+
+\end{figure}%
+
+\subsection{Results}\label{results}
+
+\subsubsection{How the shelter population varies over
+time}\label{how-the-shelter-population-varies-over-time}
+
+Figure~\ref{fig-census} shows the modeled nightly census.
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Steady state:} after a one-week warm-up (stays that began
+  before logging started are missing) the population is close to steady
+  for nine months. It averages \textbf{2,437 people} per night, with a
+  standard deviation of 71.
+\item
+  \textbf{Range:} the total ranges from 2,241 (20 March) to 2,636 (27
+  May).
+\item
+  \textbf{Tail:} the drop after 11 November is an artifact. No intakes
+  were logged after that date, so stays expire with no new arrivals to
+  replace them.
+\end{itemize}
+
+\begin{figure}
+
+\centering{
+
+\pandocbounded{\includegraphics[keepaspectratio]{images/fig-census.png}}
+
+}
+
+\caption{\label{fig-census}Modeled nightly shelter census by household
+type. Shaded regions are the warm-up week and the post-logging tail,
+where the model is biased low.}
+
+\end{figure}%
+
+Daily intakes (Figure~\ref{fig-intakes}) average 573 people: 286 single
+adults, 246 people in families, and 41 young adults. They show no trend
+or seasonality over the period.
+
+\begin{figure}
+
+\centering{
+
+\pandocbounded{\includegraphics[keepaspectratio]{images/fig-intakes.png}}
+
+}
+
+\caption{\label{fig-intakes}People entering shelter per day (thin lines)
+with a centered 7-day rolling mean (thick lines).}
+
+\end{figure}%
+
+\subsubsection{How patterns differ across
+groups}\label{how-patterns-differ-across-groups}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1154}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1538}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1538}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1538}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1538}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1538}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1154}}@{}}
+\caption{Steady-state modeled census (21 Feb -- 11 Nov 2026), in
+persons.}\label{tbl-census}\tabularnewline
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Household type
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Mean nightly census
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Std. dev.
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+CV
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Min
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Max
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Peak date
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Household type
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Mean nightly census
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Std. dev.
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+CV
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Min
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Max
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Peak date
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Single adult & 1,217 & 40 & 3.3\% & 1,086 & 1,324 & 2026-05-13 \\
+Family with children & 1,045 & 62 & 5.9\% & 865 & 1,214 & 2026-10-09 \\
+Young adult & 174 & 14 & 7.9\% & 143 & 217 & 2026-02-23 \\
+\end{longtable}
+
+Single adults are the largest group and the most predictable.
+\textbf{Families with children are nearly as large in persons but almost
+twice as volatile.} Each family intake adds 2--4 people at once, so
+random variation in the number of family arrivals moves the census in
+bigger jumps. Young adults have the highest relative variation, but in
+absolute terms it is small (±14 people).
+
+For staffing and supplies, the gap between the mean and the peak is the
+buffer to plan for:
+
+\begin{itemize}
+\tightlist
+\item
+  about \textbf{+110 single adults}
+\item
+  about \textbf{+170 people in families}
+\item
+  about \textbf{+40 young adults}
+\end{itemize}
+
+Beyond the buffer:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Family-specific supplies,} such as cribs, children's meals,
+  and family rooms, need the largest margin relative to typical demand.
+\item
+  \textbf{Immediate-needs requests} are split almost evenly across
+  clothing, meals, phone access, laundry, hygiene supplies,
+  transportation, benefits screening, and ID replacement, at about
+  55,000 requests each. None of them stands out as a bottleneck.
+\end{itemize}
+
+\subsubsection{Day of week}\label{day-of-week}
+
+The proposal asked about time of day. The log records only dates, so we
+use day of week as the finest available resolution
+(Figure~\ref{fig-dow}).
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Single adults:} intakes are flat across the week (283--289 per
+  day).
+\item
+  \textbf{Families:} intakes are about 7\% higher on \textbf{Sunday and
+  Monday} (255--256 people) than on Saturday and Tuesday (237--239).
+\end{itemize}
+
+This is a modest effect, but it is the one weekly pattern large enough
+to matter for scheduling family intake staff.
+
+\begin{figure}
+
+\centering{
+
+\pandocbounded{\includegraphics[keepaspectratio]{images/fig-dow.png}}
+
+}
+
+\caption{\label{fig-dow}Average people entering per day, by day of week
+and household type (steady-state period only).}
+
+\end{figure}%
+
+\subsubsection{Interactive dashboard}\label{interactive-dashboard}
+
+The dashboard (\href{dashboard.html}{\texttt{dashboard.html}}) lets
+staff:
+
+\begin{itemize}
+\tightlist
+\item
+  choose a date range, with date inputs or a range slider
+\item
+  select household groups and an ``All groups'' total
+\item
+  switch the metric between people, households, or children in shelter,
+  and people or households entering
+\item
+  switch between daily and monthly-average views
+\end{itemize}
+
+A summary table updates with each selection. It shows the average daily
+count, the highest daily count and its date, the lowest daily count, and
+the number of days. The biased edges of the series are shaded and
+explained rather than hidden.
+
+The interactive dashboard is available in the HTML version of this
+report.
+
+\subsection{Future Work / Next Steps}\label{future-work-next-steps}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Real exits.} Replacing the modeled stay with real exit records
+  would turn the census from an estimate into a count. Those would be
+  SCD2 rows with a \texttt{9999-12-31} sentinel for still-active stays.
+  The pipeline already isolates the stay definition in one column
+  (\texttt{stay\_end}), so this is a one-line change.
+\item
+  \textbf{Incremental processing.} In production, new intakes would land
+  continuously. Partitioning the silver table by \texttt{intake\_date}
+  and recomputing only the affected nights would let the job run nightly
+  without rescanning history.
+\item
+  \textbf{Forecasting.} Given the stable level and small day-of-week
+  effect, a simple seasonal-naive or exponential-smoothing forecast per
+  group would likely be enough to give staff a 7-day-ahead planning
+  number with prediction intervals.
+\item
+  \textbf{Per-shelter breakdowns.} The synthetic log has no shelter
+  identifier. With one, the same aggregates could rank shelters by load
+  and answer the vignette's question of which shelters are fullest on
+  which days.
+\end{itemize}
+
+\subsection{Data and Code
+Availability}\label{data-and-code-availability}
+
+All code is in the
+\href{https://github.com/andrewmoy3/dsan-6000-final-project}{project
+GitHub repository}: Spark jobs in \texttt{src/}, aggregated outputs in
+\texttt{outputs/}, and figures in \texttt{images/}. The raw data is
+publicly readable at
+\texttt{s3://dsan6000-final/nyc-shelters/intake\_log.csv}. To reproduce,
+start a Spark standalone master and workers, download the CSV to
+\texttt{data/raw/}, and run \texttt{src/01\_ingest.py} through
+\texttt{src/05\_dashboard.py} in order.
+
+\subsection*{References}\label{references}
+\addcontentsline{toc}{subsection}{References}
+
+\textsubscript{Source:
+\href{https://andrewmoy3.github.io/dsan-6000-final-project/index.qmd.html}{Article
+Notebook}}
+
+\phantomsection\label{refs}
+\begin{CSLReferences}{1}{0}
+\bibitem[\citeproctext]{ref-dsan6000shelters}
+Jacobs, Jeff. 2026. {``{NYC Homeless Shelter Reports} (DSAN 6000 Final
+Project Dataset).''}
+\url{https://jjacobs.me/dsan6000/final-project/nyc-shelters/}.
+
+\bibitem[\citeproctext]{ref-nycdhs}
+NYC Department of Homeless Services. 2026. {``Stats and Reports.''}
+\url{https://www.nyc.gov/site/dhs/about/stats-and-reports.page}.
+
+\bibitem[\citeproctext]{ref-zaharia2012rdd}
+Zaharia, Matei, Mosharaf Chowdhury, Tathagata Das, Ankur Dave, Justin
+Ma, Murphy McCauly, Michael J. Franklin, Scott Shenker, and Ion Stoica.
+2012. {``Resilient Distributed Datasets: A Fault-Tolerant Abstraction
+for in-Memory Cluster Computing.''} In \emph{9th USENIX Symposium on
+Networked Systems Design and Implementation (NSDI 12)}, 15--28.
+
+\end{CSLReferences}
+
+
+
+
+\end{document}

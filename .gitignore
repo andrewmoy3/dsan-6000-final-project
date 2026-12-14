@@ -6,3 +6,6 @@ _freeze/
 .quarto/
 spark-warehouse/
 *.log
+
+/.quarto/
+**/*.quarto_ipynb

@@ -7,13 +7,16 @@ so the daily load and date-range queries read only the months they need.
 import os
 import time
 from pyspark.sql import functions as F
-from spark_session import get_spark, DATA, ROOT, SILVER
+import math
+from spark_session import (get_spark, DATA, ROOT, SILVER, input_bytes,
+                           TARGET_FILE_BYTES, MAX_RECORDS_PER_FILE)
 from transform import INT_COLS, DATE_COLS, CONSTANT_COLS, type_columns, to_silver
 
 spark = get_spark("nyc-shelters-02-clean")
 spark.sparkContext.setLogLevel("ERROR")
 t0 = time.time()
-bronze = spark.read.parquet(os.path.join(DATA, "bronze", "intakes.parquet"))
+BRONZE = os.path.join(DATA, "bronze", "intakes.parquet")
+bronze = spark.read.parquet(BRONZE)
 typed = type_columns(bronze)
 
 # --- data-quality checks (each row of the report = one check) ---------------
@@ -61,11 +64,17 @@ silver = to_silver(typed)
 # full rebuild: replace the whole table (static), so months from an older run
 # do not stay behind; the daily load uses dynamic mode instead
 spark.conf.set("spark.sql.sources.partitionOverwriteMode", "static")
-# repartition by month first (one shuffle), so each month folder gets one file,
-# not one small file per task
-(silver.repartition("intake_month")
- .write.mode("overwrite").partitionBy("intake_month").parquet(SILVER))
-months = spark.read.parquet(SILVER).select("intake_month").distinct().count()
+# repartition by month first (one shuffle), so a month folder is written by
+# its own task(s), not as one small file per task. A big month is split into
+# k parts by a hash of intake_id (deterministic, so a retried task gets the same
+# rows), so one month is not one huge task. k = 1 at our size: 1 file per month.
+months = silver.select("intake_month").distinct().count()
+k = max(1, math.ceil(input_bytes(spark, BRONZE) / months / TARGET_FILE_BYTES))
+(silver.withColumn("_part", F.pmod(F.hash("intake_id"), F.lit(k)))
+ .repartition(months * k, "intake_month", "_part")
+ .drop("_part")
+ .write.mode("overwrite").option("maxRecordsPerFile", MAX_RECORDS_PER_FILE)
+ .partitionBy("intake_month").parquet(SILVER))
 print(f"SILVER rows={n:,} cols={len(silver.columns)} months={months} "
-      f"dropped={CONSTANT_COLS} elapsed={time.time() - t0:.1f}s")
+      f"parts_per_month={k} dropped={CONSTANT_COLS} elapsed={time.time() - t0:.1f}s")
 spark.stop()

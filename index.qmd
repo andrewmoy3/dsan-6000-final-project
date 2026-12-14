@@ -14,7 +14,6 @@ abstract: |
   The main deliverable is an interactive dashboard. Shelter staff can choose a date range, metric, and household groups, switch between daily and monthly views, and see the average daily count, the peak count, and the date of the peak. It flags the edges of the log, where modeled counts are biased, rather than hiding them. The pipeline is written to be re-run as new intake records stream into the same schema.
 date: 2026-12-13
 bibliography: references.bib
-csl: chicago-17-no-url.csl
 title-block-banner: "#041e42"
 title-block-banner-color: "white"
 ---
@@ -179,7 +178,7 @@ The interactive dashboard is available in the HTML version of this report.
 
 ## Data and Code Availability
 
-All code is in this repository: Spark jobs in `src/`, aggregated outputs in `outputs/`, and figures in `images/`. The raw data is publicly readable at `s3://dsan6000-final/nyc-shelters/intake_log.csv`. To reproduce, start a Spark standalone master and workers, download the CSV to `data/raw/`, and run `src/01_ingest.py` through `src/05_dashboard.py` in order.
+All code is in the [project GitHub repository](https://github.com/andrewmoy3/dsan-6000-final-project): Spark jobs in `src/`, aggregated outputs in `outputs/`, and figures in `images/`. The raw data is publicly readable at `s3://dsan6000-final/nyc-shelters/intake_log.csv`. To reproduce, start a Spark standalone master and workers, download the CSV to `data/raw/`, and run `src/01_ingest.py` through `src/05_dashboard.py` in order.
 
 ## References {.unnumbered}
 
