@@ -203,14 +203,14 @@ background: #041e42;
       }
 </style>  <script src="https://cdn.jsdelivr.net/npm/requirejs@2.3.6/require.min.js" integrity="sha384-c9c+LnTbwQ3aujuU7ULEPVvgLs+Fn6fJUvIGTsuu1ZcCf11fiEubah0ttpca4ntM sha384-6V1/AdqZRWk1KAlWbKBlGhN7VG4iE/yAZcO6NZPMF8od0vukrvr0tg4qY6NSrItx" crossorigin="anonymous"></script>
 
-<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>  
+<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>   <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script> 
         <link rel="stylesheet" href="style.css">
       <meta name="citation_title" content="How Full Are NYC Shelters? A Spark Pipeline and Dashboard for Planning Shelter Staffing and Supplies">
-<meta name="citation_abstract" content="Shelter operators plan staffing, meals, and supplies around how many people they expect to serve, yet the data they collect is usually an operational (OLTP) intake log rather than a ready-made count of who is in the building each night. Using the synthetic NYC Homeless Shelter intake log provided for DSAN 6000 (111,000 intakes, a 4.06 GB CSV in S3, 14 February to 11 November 2026), we build an analysis pipeline on a Spark standalone cluster. It converts the raw append-only log into clean, columnar tables and then into daily, monthly, and day-of-week summaries by household type. Because the log records arrivals but not exits, we model each household&amp;amp;#039;s stay as running from its intake date to its scheduled follow-up date, and we count every child (a family with three children contributes four people). Records with unknown composition would be treated as unknown rather than as zero.
+<meta name="citation_abstract" content="Shelter operators plan staffing, meals, and supplies around how many people they expect to serve, yet the data they collect is usually an OLTP intake log rather than a running count of who is in the building each night. Using the synthetic NYC Homeless Shelter intake log provided for DSAN 6000 (111,000 rows from February 14, 2026 through November 11, 2026), we build an analysis pipeline on a Spark standalone cluster. It converts the raw append-only log into clean, columnar tables and then into daily, monthly, and day-of-week summaries by household type. Because the log records arrivals but not exits, we model each household&amp;amp;#039;s stay as running from its intake date to its scheduled follow-up date, and we count every child (a family with three children contributes four people).
 
-The data proved unusually clean. There were no missing values, duplicate intakes, or malformed dates, and six columns were constant and could be dropped. The modeled census is stable: on a typical night about 2,440 people are in shelter (1,217 single adults, 1,045 people in families with children, and 174 young adults), and the total varies by only about 3% day to day. Families are the most volatile group (coefficient of variation 5.9% vs. 3.3% for single adults), which makes them the group that most needs a planning buffer. Day-of-week effects are small. Family intakes run about 7% higher on Sunday and Monday than on Saturday, while single-adult intakes are flat across the week.
+The data was very clean due to its synthetic nature -- there were no missing values, duplicate intakes, or malformed dates, and six columns were constant and could be dropped. The modeled data is fairly stable, as on a typical night, about 2,440 people are in shelter (1,217 single adults, 1,045 people in families with children, and 174 young adults), and the total varies by only about 3% day to day. Families are the most volatile group (coefficient of variation 5.9% vs. 3.3% for single adults), which makes them the group that most needs a planning buffer. Additionally, the day of the week does not impact numbers significantly. Family intakes run about 7% higher on Sunday and Monday than on Saturday, while single-adult intakes are flat across the week.
 
-The main deliverable is an interactive dashboard. Shelter staff can choose a date range, metric, and household groups, switch between daily and monthly views, and see the average daily count, the peak count, and the date of the peak. It flags the edges of the log, where modeled counts are biased, rather than hiding them. The pipeline is written to be re-run as new intake records stream into the same schema.
+The main deliverable is an interactive dashboard. Shelter staff can choose a date range, metric, and household groups, switch between daily and monthly views, and see the average daily count, the peak count, and the date of the peak. The pipeline is written to be re-run as new intake records stream into the same schema.
 ">
 <meta name="citation_author" content="Andrew Moy">
 <meta name="citation_author" content="Will Giebel">
@@ -221,7 +221,6 @@ The main deliverable is an interactive dashboard. Shelter staff can choose a dat
 <meta name="citation_language" content="en">
 <meta name="citation_reference" content="citation_title=Stats and reports;,citation_author=NYC Department of Homeless Services;,citation_publication_date=2026;,citation_cover_date=2026;,citation_year=2026;,citation_publisher=https://www.nyc.gov/site/dhs/about/stats-and-reports.page;">
 <meta name="citation_reference" content="citation_title=NYC Homeless Shelter Reports (DSAN 6000 final project dataset);,citation_author=Jeff Jacobs;,citation_publication_date=2026;,citation_cover_date=2026;,citation_year=2026;,citation_publisher=https://jjacobs.me/dsan6000/final-project/nyc-shelters/;">
-<meta name="citation_reference" content="citation_title=Resilient distributed datasets: A fault-tolerant abstraction for in-memory cluster computing;,citation_author=Matei Zaharia;,citation_author=Mosharaf Chowdhury;,citation_author=Tathagata Das;,citation_author=Ankur Dave;,citation_author=Justin Ma;,citation_author=Murphy McCauly;,citation_author=Michael J. Franklin;,citation_author=Scott Shenker;,citation_author=Ion Stoica;,citation_publication_date=2012;,citation_cover_date=2012;,citation_year=2012;,citation_conference_title=9th USENIX symposium on networked systems design and implementation (NSDI 12);">
 </head>
 
   <body class="quarto-notebook quarto-light">
@@ -284,9 +283,9 @@ The main deliverable is an interactive dashboard. Shelter staff can choose a dat
     <div>
       <div class="abstract">
         <div class="block-title">Abstract</div>
-        <p>Shelter operators plan staffing, meals, and supplies around how many people they expect to serve, yet the data they collect is usually an operational (OLTP) intake log rather than a ready-made count of who is in the building each night. Using the synthetic NYC Homeless Shelter intake log provided for DSAN 6000 (111,000 intakes, a 4.06 GB CSV in S3, 14 February to 11 November 2026), we build an analysis pipeline on a Spark standalone cluster. It converts the raw append-only log into clean, columnar tables and then into daily, monthly, and day-of-week summaries by household type. Because the log records arrivals but not exits, we model each household’s stay as running from its intake date to its scheduled follow-up date, and we count every child (a family with three children contributes four people). Records with unknown composition would be treated as unknown rather than as zero.</p>
-        <p>The data proved unusually clean. There were no missing values, duplicate intakes, or malformed dates, and six columns were constant and could be dropped. The modeled census is stable: on a typical night about 2,440 people are in shelter (1,217 single adults, 1,045 people in families with children, and 174 young adults), and the total varies by only about 3% day to day. Families are the most volatile group (coefficient of variation 5.9% vs.&nbsp;3.3% for single adults), which makes them the group that most needs a planning buffer. Day-of-week effects are small. Family intakes run about 7% higher on Sunday and Monday than on Saturday, while single-adult intakes are flat across the week.</p>
-        <p>The main deliverable is an interactive dashboard. Shelter staff can choose a date range, metric, and household groups, switch between daily and monthly views, and see the average daily count, the peak count, and the date of the peak. It flags the edges of the log, where modeled counts are biased, rather than hiding them. The pipeline is written to be re-run as new intake records stream into the same schema.</p>
+        <p>Shelter operators plan staffing, meals, and supplies around how many people they expect to serve, yet the data they collect is usually an OLTP intake log rather than a running count of who is in the building each night. Using the synthetic NYC Homeless Shelter intake log provided for DSAN 6000 (111,000 rows from February 14, 2026 through November 11, 2026), we build an analysis pipeline on a Spark standalone cluster. It converts the raw append-only log into clean, columnar tables and then into daily, monthly, and day-of-week summaries by household type. Because the log records arrivals but not exits, we model each household’s stay as running from its intake date to its scheduled follow-up date, and we count every child (a family with three children contributes four people).</p>
+        <p>The data was very clean due to its synthetic nature – there were no missing values, duplicate intakes, or malformed dates, and six columns were constant and could be dropped. The modeled data is fairly stable, as on a typical night, about 2,440 people are in shelter (1,217 single adults, 1,045 people in families with children, and 174 young adults), and the total varies by only about 3% day to day. Families are the most volatile group (coefficient of variation 5.9% vs.&nbsp;3.3% for single adults), which makes them the group that most needs a planning buffer. Additionally, the day of the week does not impact numbers significantly. Family intakes run about 7% higher on Sunday and Monday than on Saturday, while single-adult intakes are flat across the week.</p>
+        <p>The main deliverable is an interactive dashboard. Shelter staff can choose a date range, metric, and household groups, switch between daily and monthly views, and see the average daily count, the peak count, and the date of the peak. The pipeline is written to be re-run as new intake records stream into the same schema.</p>
       </div>
     </div>
 
@@ -315,14 +314,13 @@ The main deliverable is an interactive dashboard. Shelter staff can choose a dat
 
        <section id="introduction" class="level2" data-number="1">
 <h2 data-number="1" class="anchored" data-anchor-id="introduction"><span class="header-section-number">1</span> Introduction</h2>
-<p>Homeless shelters plan beds, staff shifts, meals, and hygiene supplies days in advance, but they usually do it from intuition or from daily point-in-time reports that are hard to view as a trend. New York City’s Department of Homeless Services publishes a nightly census report <span class="citation" data-cites="nycdhs">(<a href="#ref-nycdhs" role="doc-biblioref">NYC Department of Homeless Services 2026</a>)</span>, but each PDF is overwritten the next day, so the history is not easy to explore.</p>
+<p>Homeless shelters plan resources like food, bed counts, staff, and general supplies days in advance, but they usually do it from intuition rather than based on data. New York City’s Department of Homeless Services publishes a nightly census report <span class="citation" data-cites="nycdhs">(<a href="#ref-nycdhs" role="doc-biblioref">NYC Department of Homeless Services 2026</a>)</span>, but each PDF is overwritten the next day, so the history is not easy to explore. This project seeks to create a pipeline using Spark that turns a shelter intake log into an aggregated dataset that is scalable, appendable, and very fast to query such that a dashboard can be built for staff to explore intake logs easily.</p>
 <p>This project asks two questions:</p>
 <ol type="1">
-<li><strong>How does the shelter population vary over time,</strong> by day and by month?</li>
-<li><strong>How do those patterns differ across household groups:</strong> single adults, families with children, and young adults?</li>
+<li>How does the shelter population vary over time, by day and by month?</li>
+<li>How do those patterns differ across household groups: single adults, families with children, and young adults?</li>
 </ol>
-<p>We answer them for a shelter operator. The deliverable is a dashboard that turns an operational intake log into the numbers a staff planner needs: typical load, peaks, and how much the load moves.</p>
-<p>We treat the historical log as a case study for a live system. Intake records arrive continuously in an OLTP database, and our Spark pipeline is the batch job that turns them into analysis-ready (OLAP) tables.</p>
+<p>The goal is to build a dashboard, usable by shelter staff, that allows the OLTP data to be viewed in a usable way. Additionally, while we primarily process the existing synthetic dataset as a batch, we also create a system that allows for continuous, daily intake records, the pipeline that would be used in practice.</p>
 </section>
 <section id="data-and-methods" class="level2" data-number="2">
 <h2 data-number="2" class="anchored" data-anchor-id="data-and-methods"><span class="header-section-number">2</span> Data and Methods</h2>
@@ -346,7 +344,7 @@ The main deliverable is an interactive dashboard. Shelter staff can choose a dat
 </section>
 <section id="spark-pipeline" class="level3" data-number="2.2">
 <h3 data-number="2.2" class="anchored" data-anchor-id="spark-pipeline"><span class="header-section-number">2.2</span> Spark pipeline</h3>
-<p>All processing ran on a Spark 4.3 standalone cluster deployed on AWS EC2 <span class="citation" data-cites="zaharia2012rdd">(<a href="#ref-zaharia2012rdd" role="doc-biblioref">Zaharia et al. 2012</a>)</span>, following the setup from class. The master is at <code>spark://172.31.39.160:7077</code>, and workers register against it. The pipeline is four PySpark jobs in <code>src/</code>, in a bronze, silver, gold layout:</p>
+<p>All processing ran on a Spark 4.3 standalone cluster deployed on an AWS EC2 instance, following the setup from class. The master is at <code>spark://172.31.39.160:7077</code>, and workers register against it. The pipeline is four PySpark jobs in <code>src/</code>, in a bronze, silver, gold layout:</p>
 <div id="tbl-pipeline" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-pipeline-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -383,7 +381,7 @@ Table&nbsp;1: Pipeline stages. Steps 1–3 run on the Spark cluster.
 <td><code>02_clean.py</code></td>
 <td>bronze</td>
 <td><code>silver/intakes.parquet</code>, <code>outputs/data_quality.csv</code></td>
-<td>Cast types, run data-quality checks, drop constant columns, derive <code>persons</code> and the modeled stay</td>
+<td>Cast types, run data-quality checks, drop constant columns, derive # of people and their stay length</td>
 </tr>
 <tr class="odd">
 <td>3</td>
@@ -404,18 +402,17 @@ Table&nbsp;1: Pipeline stages. Steps 1–3 run on the Spark cluster.
 </div>
 </figure>
 </div>
-<p>Ingestion reads every field as a string on purpose. Casting happens in step 2, where each failed cast is counted, so a malformed record shows up as a data-quality count instead of silently becoming <code>null</code>.</p>
-<p><strong>Modeling occupancy from an intake log.</strong> The log records arrivals but no exits; the course vignette notes that active records would carry a <code>9999-12-31</code> exit date in a full SCD2 table. We therefore model each household as present on every night from <code>intake_date</code> up to, but not including, <code>follow_up_target_date</code>. That target is 2, 3, 5, or 7 days after intake. In Spark, each stay is expanded into its nights with <code>explode(sequence(start, end))</code>, and the nights are grouped by date and household type.</p>
+<p>A big decision of this project involves modeling the length of each stay, as the log records arrival dates but not exit dates; the course vignette notes that active records would carry a <code>9999-12-31</code> exit date in a full SCD2 table. We therefore model each household as present on every night from <code>intake_date</code> up to, but not including, <code>follow_up_target_date</code>. That target is 2, 3, 5, or 7 days after intake. In Spark, each stay is expanded into its nights with <code>explode(sequence(start, end))</code>, and the nights are grouped by date and household type.</p>
 <p>People are counted as one primary client plus <code>children_count</code>. This follows our proposal’s rule that a family with five children contributes six people, including the adult. Missing child counts would be flagged as unknown, not set to zero, though none occurred. Every date in the range is crossed with every group, so days with no records appear as explicit zeros (gaps) rather than disappearing.</p>
 </section>
 <section id="exploratory-data-analysis" class="level3" data-number="2.3">
 <h3 data-number="2.3" class="anchored"><span class="header-section-number">2.3</span> Exploratory data analysis</h3>
-<p>The data-quality checks (<a href="#tbl-dq" class="quarto-xref">Table&nbsp;2</a>) found the log to be unusually clean:</p>
+<p>The data-quality checks (<a href="#tbl-dq" class="quarto-xref">Table&nbsp;2</a>) found the log to be very clean:</p>
 <ul>
-<li><strong>No problems:</strong> there were no nulls or blanks in any column, no duplicate <code>intake_id</code>s or duplicate rows, and no failed numeric or date casts.</li>
-<li><strong>Internally consistent:</strong> every <code>follow_up_target_date</code> equals <code>intake_date + follow_up_days</code>, and every <code>note_word_count</code> matches the note’s actual length.</li>
-<li><strong>Household types match child counts:</strong> every “Family with children” household has 1–3 children, and no other household type has any.</li>
-<li><strong>Six columns carry no information:</strong> each holds a single value for every record. They are <code>synthetic_data</code>, <code>program_type</code> (always <em>Emergency Shelter</em>), <code>contact_type</code> (always <em>Initial Intake</em>), <code>referral_status</code> (always <em>Discussed, not confirmed</em>), <code>housing_eligibility_verified</code> (always false), and <code>staff_role</code>.</li>
+<li>No problems: there were no nulls or blanks in any column, no duplicate <code>intake_id</code>s or duplicate rows, and no failed numeric or date casts.</li>
+<li>Internally consistent: every <code>follow_up_target_date</code> equals <code>intake_date + follow_up_days</code>, and every <code>note_word_count</code> matches the note’s actual length.</li>
+<li>Household types match child counts: every “Family with children” household has 1–3 children, and no other household type has any.</li>
+<li>Six columns carry no information: each holds a single value for every record. They are <code>synthetic_data</code>, <code>program_type</code> (always <em>Emergency Shelter</em>), <code>contact_type</code> (always <em>Initial Intake</em>), <code>referral_status</code> (always <em>Discussed, not confirmed</em>), <code>housing_eligibility_verified</code> (always false), and <code>staff_role</code>.</li>
 </ul>
 <div class="cell-container"><div class="cell-decorator"><pre>In [1]:</pre></div><div class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
@@ -424,32 +421,32 @@ Table&nbsp;1: Pipeline stages. Steps 1–3 run on the Spark cluster.
 <div class="cell-container"><div class="cell-decorator"><pre>In [1]:</pre></div><div id="tbl-dq" class="cell quarto-float quarto-figure quarto-figure-center anchored" data-execution_count="1">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-dq-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Table&nbsp;2: Data-quality checks from <code>02_clean.py</code> (non-zero results only; every other check returned 0).
+Table&nbsp;2: Data-quality checks from <code>02_clean.py</code>.
 </figcaption>
 <div aria-describedby="tbl-dq-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <div class="cell-output cell-output-display" data-execution_count="1">
 <style type="text/css">
 </style>
 
-<table id="T_0d07e" class="do-not-create-environment cell caption-top table table-sm table-striped small">
+<table id="T_c7142" class="do-not-create-environment cell caption-top table table-sm table-striped small">
 <thead>
 <tr class="header">
-<th id="T_0d07e_level0_col0" class="col_heading level0 col0" data-quarto-table-cell-role="th">Check</th>
-<th id="T_0d07e_level0_col1" class="col_heading level0 col1" data-quarto-table-cell-role="th">Result</th>
+<th id="T_c7142_level0_col0" class="col_heading level0 col0" data-quarto-table-cell-role="th">Check</th>
+<th id="T_c7142_level0_col1" class="col_heading level0 col1" data-quarto-table-cell-role="th">Result</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td id="T_0d07e_row0_col0" class="data row0 col0">rows</td>
-<td id="T_0d07e_row0_col1" class="data row0 col1">111000</td>
+<td id="T_c7142_row0_col0" class="data row0 col0">rows</td>
+<td id="T_c7142_row0_col1" class="data row0 col1">111000</td>
 </tr>
 <tr class="even">
-<td id="T_0d07e_row1_col0" class="data row1 col0">distinct intake_id</td>
-<td id="T_0d07e_row1_col1" class="data row1 col1">111000</td>
+<td id="T_c7142_row1_col0" class="data row1 col0">distinct intake_id</td>
+<td id="T_c7142_row1_col1" class="data row1 col1">111000</td>
 </tr>
 <tr class="odd">
-<td id="T_0d07e_row2_col0" class="data row2 col0">constant columns (dropped): synthetic_data, program_type, contact_type, referral_status, housing_eligibility_verified, staff_role</td>
-<td id="T_0d07e_row2_col1" class="data row2 col1">6</td>
+<td id="T_c7142_row2_col0" class="data row2 col0">constant columns (dropped): synthetic_data, program_type, contact_type, referral_status, housing_eligibility_verified, staff_role</td>
+<td id="T_c7142_row2_col1" class="data row2 col1">6</td>
 </tr>
 </tbody>
 </table>
@@ -458,13 +455,13 @@ Table&nbsp;2: Data-quality checks from <code>02_clean.py</code> (non-zero result
 </figure>
 </div></div>
 </div></div>
-<div id="44d7d21f" class="cell markdown">
-<p>The categorical fields are suspiciously balanced, which is a sign of a templated generator rather than real administrative data:</p>
+<div id="0cf00448" class="cell markdown">
+<p>The categorical fields are suspiciously balanced, which is a sign of a synthetic data generator rather than real data:</p>
 <ul>
 <li>Each of the 10 presenting reasons, primary barriers, and potential referrals appears exactly 11,100 times.</li>
 <li>Those three fields form exactly 10 fixed combinations.</li>
 </ul>
-<p>For that reason we do not interpret the reasons or referrals as substantive findings. The variation that matters for planning is in <strong>volume over time and across household groups</strong>, which is where we focus.</p>
+<p>For that reason we do not interpret the reasons or referrals as substantive findings. The variation that matters for planning is in volume over time and across household groups, which is where we focus.</p>
 <div id="fig-mix" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-mix-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -485,15 +482,128 @@ Figure&nbsp;2: Age of primary client by household type. Heads of families with c
 </figcaption>
 </figure>
 </div>
+<section id="bulk-and-daily-spark-pipelines" class="level3" data-number="2.4">
+<h3 data-number="2.4" class="anchored" data-anchor-id="bulk-and-daily-spark-pipelines"><span class="header-section-number">2.4</span> Bulk and daily Spark pipelines</h3>
+<p>We created two different Spark pipelines for this project because there are two different ways of ingesting the data: in bulk and a daily addition. For this project, the bulk pipeline is used because all the data is provided and processed at once. In real life, new data would be added every single day, so the daily pipeline would be used to append data to the existing tables.</p>
+<p>Both pipelines are tailored towards the main goal of creating a dashboard that can answer queries quickly, and interact with the following three tables:</p>
+<ul>
+<li>Bronze is the raw CSV converted to columnar Parquet, with the photo column removed.</li>
+<li>Silver holds typed, cleaned rows, stored in one folder per month (<code>intake_month=YYYY-MM/</code>).</li>
+<li>Gold holds one row per day per household group: 278 days × 3 groups = 834 rows. The dashboard reads only these 834 rows instead of scanning 111,000 intake records. Gold grows with days × groups, not with the number of intakes. A shelter column would add one more dimension (days × groups × shelters).</li>
+</ul>
+<p>Preparing for future, expanded dataset size also involves picking a good folder partition. A good partition has few values, an even number of rows per value, and matches how the dashboard filters the data. <a href="#tbl-partitions" class="quarto-xref">Table&nbsp;3</a> compares the candidates.</p>
+<div id="tbl-partitions" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-partitions-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;3: Candidate partition keys for the silver table.
+</figcaption>
+<div aria-describedby="tbl-partitions-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Column</th>
+<th>Values</th>
+<th>Rows per value</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>intake_month</code></td>
+<td>10</td>
+<td>4,568 – 13,003</td>
+<td>Folder partition for silver</td>
+</tr>
+<tr class="even">
+<td><code>intake_date</code></td>
+<td>271</td>
+<td>342 – 473</td>
+<td>Rejected: too many small folders and files</td>
+</tr>
+<tr class="odd">
+<td><code>household_type</code></td>
+<td>3</td>
+<td>11,100 – 77,700</td>
+<td>Group column in gold; too skewed for folders</td>
+</tr>
+<tr class="even">
+<td><code>presenting_reason</code></td>
+<td>10</td>
+<td>11,100 each</td>
+<td>Rejected: the dashboard does not filter on it</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>Month partitioning gives little benefit at 111,000 rows, but it lets date-range queries and the daily load open only the months they need, which becomes important as the scale of the data grows.</p>
+<p>The same bronze-to-silver logic (<code>src/transform.py</code>) is used by two pipelines, so both write the same schema (<a href="#tbl-two-pipelines" class="quarto-xref">Table&nbsp;4</a>).</p>
+<div id="tbl-two-pipelines" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-two-pipelines-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;4: Bulk and daily pipelines.
+</figcaption>
+<div aria-describedby="tbl-two-pipelines-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>Bulk (<code>01_ingest.py</code> → <code>03_aggregate.py</code>)</th>
+<th>Daily (<code>06_daily_load.py</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Source</td>
+<td>Full raw CSV, all days (4.06 GB)</td>
+<td>One file per day of new intakes (about 400 rows)</td>
+</tr>
+<tr class="even">
+<td>Silver</td>
+<td>Shuffle by month, overwrite the whole table</td>
+<td>Append one file to that day’s month folder</td>
+</tr>
+<tr class="odd">
+<td>Gold</td>
+<td>Recompute every day and group, overwrite</td>
+<td>Add the new intakes and exits to the existing gold rows</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p><em>Bulk pipeline shuffling.</em> After the initial raw data read, each task holds rows from many months. Before the silver write, the job repartitions/shuffles by <code>intake_month</code>, so that each month write does not contain many files: stage 1 tasks write their rows to local disk, grouped by month, and each stage 2 task then collects all rows for one month and writes that month’s folder as one file. Without the shuffle, every task would write a small file into every month folder. The number of tasks and files is set from the input size (about 256 MB per task) and the number of cores.</p>
+<p><em>Daily pipeline.</em> The daily pipeline simulates new records that arrive from the operational system one day at a time. For each day, <code>06_daily_load.py</code>:</p>
+<ol type="1">
+<li>reads only that day’s folder;</li>
+<li>removes rows already in silver with an anti-join on <code>intake_id</code>, reading only the affected month folder (partition pruning), so a day loaded twice is not counted twice;</li>
+<li>appends the new rows to that month folder;</li>
+<li>updates gold without reading the full history. Each new household adds to the intake count on its intake date and to the exit count on its modeled exit date, and the census is the running sum <span class="math inline">\(\text{census}(d) = \text{census}(d-1) + \text{intake}(d) - \text{exit}(d)\)</span>.</li>
+</ol>
+<p>To make sure the two pipelines agree, <code>03_aggregate.py</code> checks that the running sum of intakes minus exits equals the census computed by exploding each stay into nights, and reports any day-group rows that differ.</p>
+</section>
 <section id="results" class="level2" data-number="3">
 <h2 data-number="3" class="anchored" data-anchor-id="results"><span class="header-section-number">3</span> Results</h2>
 <section id="how-the-shelter-population-varies-over-time" class="level3" data-number="3.1">
 <h3 data-number="3.1" class="anchored" data-anchor-id="how-the-shelter-population-varies-over-time"><span class="header-section-number">3.1</span> How the shelter population varies over time</h3>
 <p><a href="#fig-census" class="quarto-xref">Figure&nbsp;3</a> shows the modeled nightly census.</p>
 <ul>
-<li><strong>Steady state:</strong> after a one-week warm-up (stays that began before logging started are missing) the population is close to steady for nine months. It averages <strong>2,437 people</strong> per night, with a standard deviation of 71.</li>
-<li><strong>Range:</strong> the total ranges from 2,241 (20 March) to 2,636 (27 May).</li>
-<li><strong>Tail:</strong> the drop after 11 November is an artifact. No intakes were logged after that date, so stays expire with no new arrivals to replace them.</li>
+<li>Steady state: after a one-week warm-up (stays that began before logging started are missing) the population is close to steady for nine months. It averages <strong>2,437 people</strong> per night, with a standard deviation of 71.</li>
+<li>Range: the total ranges from 2,241 (20 March) to 2,636 (27 May).</li>
+<li>Tail: the drop after 11 November exists because no intakes were logged after that date, so stays expire with no new arrivals.</li>
 </ul>
 <div id="fig-census" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
@@ -522,7 +632,7 @@ Figure&nbsp;4: People entering shelter per day (thin lines) with a centered 7-da
 <div id="tbl-census" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-census-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Table&nbsp;3: Steady-state modeled census (21 Feb – 11 Nov 2026), in persons.
+Table&nbsp;5: Steady-state modeled census (21 Feb – 11 Nov 2026), in persons.
 </figcaption>
 <div aria-describedby="tbl-census-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table table-sm table-striped small">
@@ -579,25 +689,21 @@ Table&nbsp;3: Steady-state modeled census (21 Feb – 11 Nov 2026), in persons.
 </div>
 </figure>
 </div>
-<p>Single adults are the largest group and the most predictable. <strong>Families with children are nearly as large in persons but almost twice as volatile.</strong> Each family intake adds 2–4 people at once, so random variation in the number of family arrivals moves the census in bigger jumps. Young adults have the highest relative variation, but in absolute terms it is small (±14 people).</p>
+<p>Single adults are the largest group and the most predictable. Families with children are nearly as large in persons but almost twice as volatile. Each family intake adds 2–4 people at once, so random variation in the number of family arrivals moves the census in bigger jumps. Young adults have the highest relative variation, but in absolute terms it is small (±14 people).</p>
 <p>For staffing and supplies, the gap between the mean and the peak is the buffer to plan for:</p>
 <ul>
-<li>about <strong>+110 single adults</strong></li>
-<li>about <strong>+170 people in families</strong></li>
-<li>about <strong>+40 young adults</strong></li>
+<li>about *110 single adults</li>
+<li>about +170 people in families</li>
+<li>about +40 young adults</li>
 </ul>
-<p>Beyond the buffer:</p>
-<ul>
-<li><strong>Family-specific supplies,</strong> such as cribs, children’s meals, and family rooms, need the largest margin relative to typical demand.</li>
-<li><strong>Immediate-needs requests</strong> are split almost evenly across clothing, meals, phone access, laundry, hygiene supplies, transportation, benefits screening, and ID replacement, at about 55,000 requests each. None of them stands out as a bottleneck.</li>
-</ul>
+<p>Additionally, family-specific supplies need the largest margin relative to typical demand.</p>
 </section>
 <section id="day-of-week" class="level3" data-number="3.3">
 <h3 data-number="3.3" class="anchored" data-anchor-id="day-of-week"><span class="header-section-number">3.3</span> Day of week</h3>
-<p>The proposal asked about time of day. The log records only dates, so we use day of week as the finest available resolution (<a href="#fig-dow" class="quarto-xref">Figure&nbsp;5</a>).</p>
+<p>While the proposal asked about time of day, we could not do this because the data only contains intake dates. Therefore, we use day of week as the finest available resolution (<a href="#fig-dow" class="quarto-xref">Figure&nbsp;5</a>).</p>
 <ul>
-<li><strong>Single adults:</strong> intakes are flat across the week (283–289 per day).</li>
-<li><strong>Families:</strong> intakes are about 7% higher on <strong>Sunday and Monday</strong> (255–256 people) than on Saturday and Tuesday (237–239).</li>
+<li>Single adults: intakes are flat across the week (283–289 per day).</li>
+<li>Families: intakes are about 7% higher on Sunday and Monday (255–256 people) than on Saturday and Tuesday (237–239).</li>
 </ul>
 <p>This is a modest effect, but it is the one weekly pattern large enough to matter for scheduling family intake staff.</p>
 <div id="fig-dow" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -627,15 +733,13 @@ Figure&nbsp;5: Average people entering per day, by day of week and household typ
 <section id="future-work-next-steps" class="level2" data-number="4">
 <h2 data-number="4" class="anchored" data-anchor-id="future-work-next-steps"><span class="header-section-number">4</span> Future Work / Next Steps</h2>
 <ul>
-<li><strong>Real exits.</strong> Replacing the modeled stay with real exit records would turn the census from an estimate into a count. Those would be SCD2 rows with a <code>9999-12-31</code> sentinel for still-active stays. The pipeline already isolates the stay definition in one column (<code>stay_end</code>), so this is a one-line change.</li>
-<li><strong>Incremental processing.</strong> In production, new intakes would land continuously. Partitioning the silver table by <code>intake_date</code> and recomputing only the affected nights would let the job run nightly without rescanning history.</li>
-<li><strong>Forecasting.</strong> Given the stable level and small day-of-week effect, a simple seasonal-naive or exponential-smoothing forecast per group would likely be enough to give staff a 7-day-ahead planning number with prediction intervals.</li>
-<li><strong>Per-shelter breakdowns.</strong> The synthetic log has no shelter identifier. With one, the same aggregates could rank shelters by load and answer the vignette’s question of which shelters are fullest on which days.</li>
+<li>Improved data collection: Adding additional fields to data collection such as true exit date, different shelters, and intake time would allow for improved analysis.</li>
+<li>Forecasting: Forecasting would provide the true value in an industry/production level dashboard for use by real shelters. Properly predicting load would offer the real effects.</li>
 </ul>
 </section>
 <section id="data-and-code-availability" class="level2" data-number="5">
 <h2 data-number="5" class="anchored" data-anchor-id="data-and-code-availability"><span class="header-section-number">5</span> Data and Code Availability</h2>
-<p>All code is in the <a href="https://github.com/andrewmoy3/dsan-6000-final-project">project GitHub repository</a>: Spark jobs in <code>src/</code>, aggregated outputs in <code>outputs/</code>, and figures in <code>images/</code>. The raw data is publicly readable at <code>s3://dsan6000-final/nyc-shelters/intake_log.csv</code>. To reproduce, start a Spark standalone master and workers, download the CSV to <code>data/raw/</code>, and run <code>src/01_ingest.py</code> through <code>src/05_dashboard.py</code> in order.</p>
+<p>All code is in the <a href="https://github.com/andrewmoy3/dsan-6000-final-project">project GitHub repository</a>: Spark jobs in <code>src/</code>, aggregated outputs in <code>outputs/</code>, and figures in <code>images/</code>. The raw data is publicly readable at <code>s3://dsan6000-final/nyc-shelters/intake_log.csv</code>.</p>
 </section>
 <section id="references" class="level2 unnumbered">
 <h2 class="unnumbered anchored" data-anchor-id="references">References</h2>
@@ -645,9 +749,6 @@ Jacobs, Jeff. 2026. <span>“<span>NYC Homeless Shelter Reports</span> (DSAN 600
 </div>
 <div id="ref-nycdhs" class="csl-entry" role="listitem">
 NYC Department of Homeless Services. 2026. <span>“Stats and Reports.”</span> <a href="https://www.nyc.gov/site/dhs/about/stats-and-reports.page" class="uri">https://www.nyc.gov/site/dhs/about/stats-and-reports.page</a>.
-</div>
-<div id="ref-zaharia2012rdd" class="csl-entry" role="listitem">
-Zaharia, Matei, Mosharaf Chowdhury, Tathagata Das, Ankur Dave, Justin Ma, Murphy McCauly, Michael J. Franklin, Scott Shenker, and Ion Stoica. 2012. <span>“Resilient Distributed Datasets: A Fault-Tolerant Abstraction for in-Memory Cluster Computing.”</span> In <em>9th USENIX Symposium on Networked Systems Design and Implementation (NSDI 12)</em>, 15–28.
 </div>
 </div>
 </section>

@@ -204,46 +204,48 @@ Planning Shelter Staffing and Supplies}
 \begin{abstract}
 Shelter operators plan staffing, meals, and supplies around how many
 people they expect to serve, yet the data they collect is usually an
-operational (OLTP) intake log rather than a ready-made count of who is
-in the building each night. Using the synthetic NYC Homeless Shelter
-intake log provided for DSAN 6000 (111,000 intakes, a 4.06 GB CSV in S3,
-14 February to 11 November 2026), we build an analysis pipeline on a
-Spark standalone cluster. It converts the raw append-only log into
-clean, columnar tables and then into daily, monthly, and day-of-week
-summaries by household type. Because the log records arrivals but not
-exits, we model each household's stay as running from its intake date to
-its scheduled follow-up date, and we count every child (a family with
-three children contributes four people). Records with unknown
-composition would be treated as unknown rather than as zero.
+OLTP intake log rather than a running count of who is in the building
+each night. Using the synthetic NYC Homeless Shelter intake log provided
+for DSAN 6000 (111,000 rows from February 14, 2026 through November 11,
+2026), we build an analysis pipeline on a Spark standalone cluster. It
+converts the raw append-only log into clean, columnar tables and then
+into daily, monthly, and day-of-week summaries by household type.
+Because the log records arrivals but not exits, we model each
+household's stay as running from its intake date to its scheduled
+follow-up date, and we count every child (a family with three children
+contributes four people).
 
-The data proved unusually clean. There were no missing values, duplicate
-intakes, or malformed dates, and six columns were constant and could be
-dropped. The modeled census is stable: on a typical night about 2,440
-people are in shelter (1,217 single adults, 1,045 people in families
-with children, and 174 young adults), and the total varies by only about
-3\% day to day. Families are the most volatile group (coefficient of
-variation 5.9\% vs.~3.3\% for single adults), which makes them the group
-that most needs a planning buffer. Day-of-week effects are small. Family
-intakes run about 7\% higher on Sunday and Monday than on Saturday,
-while single-adult intakes are flat across the week.
+The data was very clean due to its synthetic nature -- there were no
+missing values, duplicate intakes, or malformed dates, and six columns
+were constant and could be dropped. The modeled data is fairly stable,
+as on a typical night, about 2,440 people are in shelter (1,217 single
+adults, 1,045 people in families with children, and 174 young adults),
+and the total varies by only about 3\% day to day. Families are the most
+volatile group (coefficient of variation 5.9\% vs.~3.3\% for single
+adults), which makes them the group that most needs a planning buffer.
+Additionally, the day of the week does not impact numbers significantly.
+Family intakes run about 7\% higher on Sunday and Monday than on
+Saturday, while single-adult intakes are flat across the week.
 
 The main deliverable is an interactive dashboard. Shelter staff can
 choose a date range, metric, and household groups, switch between daily
 and monthly views, and see the average daily count, the peak count, and
-the date of the peak. It flags the edges of the log, where modeled
-counts are biased, rather than hiding them. The pipeline is written to
-be re-run as new intake records stream into the same schema.
+the date of the peak. The pipeline is written to be re-run as new intake
+records stream into the same schema.
 \end{abstract}
 
 
 \subsection{Introduction}\label{introduction}
 
-Homeless shelters plan beds, staff shifts, meals, and hygiene supplies
-days in advance, but they usually do it from intuition or from daily
-point-in-time reports that are hard to view as a trend. New York City's
-Department of Homeless Services publishes a nightly census report (NYC
-Department of Homeless Services 2026), but each PDF is overwritten the
-next day, so the history is not easy to explore.
+Homeless shelters plan resources like food, bed counts, staff, and
+general supplies days in advance, but they usually do it from intuition
+rather than based on data. New York City's Department of Homeless
+Services publishes a nightly census report (NYC Department of Homeless
+Services 2026), but each PDF is overwritten the next day, so the history
+is not easy to explore. This project seeks to create a pipeline using
+Spark that turns a shelter intake log into an aggregated dataset that is
+scalable, appendable, and very fast to query such that a dashboard can
+be built for staff to explore intake logs easily.
 
 This project asks two questions:
 
@@ -251,20 +253,17 @@ This project asks two questions:
 \def\labelenumi{\arabic{enumi}.}
 \tightlist
 \item
-  \textbf{How does the shelter population vary over time,} by day and by
-  month?
+  How does the shelter population vary over time, by day and by month?
 \item
-  \textbf{How do those patterns differ across household groups:} single
-  adults, families with children, and young adults?
+  How do those patterns differ across household groups: single adults,
+  families with children, and young adults?
 \end{enumerate}
 
-We answer them for a shelter operator. The deliverable is a dashboard
-that turns an operational intake log into the numbers a staff planner
-needs: typical load, peaks, and how much the load moves.
-
-We treat the historical log as a case study for a live system. Intake
-records arrive continuously in an OLTP database, and our Spark pipeline
-is the batch job that turns them into analysis-ready (OLAP) tables.
+The goal is to build a dashboard, usable by shelter staff, that allows
+the OLTP data to be viewed in a usable way. Additionally, while we
+primarily process the existing synthetic dataset as a batch, we also
+create a system that allows for continuous, daily intake records, the
+pipeline that would be used in practice.
 
 \subsection{Data and Methods}\label{data-and-methods}
 
@@ -309,8 +308,8 @@ Two features of the raw file shaped the pipeline:
 
 \subsubsection{Spark pipeline}\label{spark-pipeline}
 
-All processing ran on a Spark 4.3 standalone cluster deployed on AWS EC2
-(Zaharia et al. 2012), following the setup from class. The master is at
+All processing ran on a Spark 4.3 standalone cluster deployed on an AWS
+EC2 instance, following the setup from class. The master is at
 \texttt{spark://172.31.39.160:7077}, and workers register against it.
 The pipeline is four PySpark jobs in \texttt{src/}, in a bronze, silver,
 gold layout:
@@ -358,8 +357,8 @@ Purpose
 as a string, drop the photo, store as columnar Parquet \\
 2 & \texttt{02\_clean.py} & bronze & \texttt{silver/intakes.parquet},
 \texttt{outputs/data\_quality.csv} & Cast types, run data-quality
-checks, drop constant columns, derive \texttt{persons} and the modeled
-stay \\
+checks, drop constant columns, derive \# of people and their stay
+length \\
 3 & \texttt{03\_aggregate.py} & silver & \texttt{outputs/*.csv} & Daily
 intakes, modeled nightly census, monthly and day-of-week summaries,
 intake mix \\
@@ -368,18 +367,15 @@ intake mix \\
 interactive dashboard \\
 \end{longtable}
 
-Ingestion reads every field as a string on purpose. Casting happens in
-step 2, where each failed cast is counted, so a malformed record shows
-up as a data-quality count instead of silently becoming \texttt{null}.
-
-\textbf{Modeling occupancy from an intake log.} The log records arrivals
-but no exits; the course vignette notes that active records would carry
-a \texttt{9999-12-31} exit date in a full SCD2 table. We therefore model
-each household as present on every night from \texttt{intake\_date} up
-to, but not including, \texttt{follow\_up\_target\_date}. That target is
-2, 3, 5, or 7 days after intake. In Spark, each stay is expanded into
-its nights with \texttt{explode(sequence(start,\ end))}, and the nights
-are grouped by date and household type.
+A big decision of this project involves modeling the length of each
+stay, as the log records arrival dates but not exit dates; the course
+vignette notes that active records would carry a \texttt{9999-12-31}
+exit date in a full SCD2 table. We therefore model each household as
+present on every night from \texttt{intake\_date} up to, but not
+including, \texttt{follow\_up\_target\_date}. That target is 2, 3, 5, or
+7 days after intake. In Spark, each stay is expanded into its nights
+with \texttt{explode(sequence(start,\ end))}, and the nights are grouped
+by date and household type.
 
 People are counted as one primary client plus \texttt{children\_count}.
 This follows our proposal's rule that a family with five children
@@ -391,42 +387,39 @@ as explicit zeros (gaps) rather than disappearing.
 \subsubsection{Exploratory data
 analysis}\label{exploratory-data-analysis}
 
-The data-quality checks (Table~\ref{tbl-dq}) found the log to be
-unusually clean:
+The data-quality checks (Table~\ref{tbl-dq}) found the log to be very
+clean:
 
 \begin{itemize}
 \tightlist
 \item
-  \textbf{No problems:} there were no nulls or blanks in any column, no
-  duplicate \texttt{intake\_id}s or duplicate rows, and no failed
-  numeric or date casts.
+  No problems: there were no nulls or blanks in any column, no duplicate
+  \texttt{intake\_id}s or duplicate rows, and no failed numeric or date
+  casts.
 \item
-  \textbf{Internally consistent:} every
-  \texttt{follow\_up\_target\_date} equals
+  Internally consistent: every \texttt{follow\_up\_target\_date} equals
   \texttt{intake\_date\ +\ follow\_up\_days}, and every
   \texttt{note\_word\_count} matches the note's actual length.
 \item
-  \textbf{Household types match child counts:} every ``Family with
-  children'' household has 1--3 children, and no other household type
-  has any.
+  Household types match child counts: every ``Family with children''
+  household has 1--3 children, and no other household type has any.
 \item
-  \textbf{Six columns carry no information:} each holds a single value
-  for every record. They are \texttt{synthetic\_data},
-  \texttt{program\_type} (always \emph{Emergency Shelter}),
-  \texttt{contact\_type} (always \emph{Initial Intake}),
-  \texttt{referral\_status} (always \emph{Discussed, not confirmed}),
+  Six columns carry no information: each holds a single value for every
+  record. They are \texttt{synthetic\_data}, \texttt{program\_type}
+  (always \emph{Emergency Shelter}), \texttt{contact\_type} (always
+  \emph{Initial Intake}), \texttt{referral\_status} (always
+  \emph{Discussed, not confirmed}),
   \texttt{housing\_eligibility\_verified} (always false), and
   \texttt{staff\_role}.
 \end{itemize}
 
 \begin{longtable}[]{@{}ll@{}}
 
-\caption{\label{tbl-dq}Data-quality checks from \texttt{02\_clean.py}
-(non-zero results only; every other check returned 0).}
+\caption{\label{tbl-dq}Data-quality checks from \texttt{02\_clean.py}.}
 
 \tabularnewline
 
-\caption{}\label{T_863c1}\tabularnewline
+\caption{}\label{T_9dc8e}\tabularnewline
 \toprule\noalign{}
 Check & Result \\
 \midrule\noalign{}
@@ -450,7 +443,7 @@ staff\_role & 6 \\
 Notebook}}
 
 The categorical fields are suspiciously balanced, which is a sign of a
-templated generator rather than real administrative data:
+synthetic data generator rather than real data:
 
 \begin{itemize}
 \tightlist
@@ -463,8 +456,7 @@ templated generator rather than real administrative data:
 
 For that reason we do not interpret the reasons or referrals as
 substantive findings. The variation that matters for planning is in
-\textbf{volume over time and across household groups}, which is where we
-focus.
+volume over time and across household groups, which is where we focus.
 
 \begin{figure}
 
@@ -494,6 +486,163 @@ of families with children are 23--48; single and young adults span
 
 \end{figure}%
 
+\subsubsection{Bulk and daily Spark
+pipelines}\label{bulk-and-daily-spark-pipelines}
+
+We created two different Spark pipelines for this project because there
+are two different ways of ingesting the data: in bulk and a daily
+addition. For this project, the bulk pipeline is used because all the
+data is provided and processed at once. In real life, new data would be
+added every single day, so the daily pipeline would be used to append
+data to the existing tables.
+
+Both pipelines are tailored towards the main goal of creating a
+dashboard that can answer queries quickly, and interact with the
+following three tables:
+
+\begin{itemize}
+\tightlist
+\item
+  Bronze is the raw CSV converted to columnar Parquet, with the photo
+  column removed.
+\item
+  Silver holds typed, cleaned rows, stored in one folder per month
+  (\texttt{intake\_month=YYYY-MM/}).
+\item
+  Gold holds one row per day per household group: 278 days × 3 groups =
+  834 rows. The dashboard reads only these 834 rows instead of scanning
+  111,000 intake records. Gold grows with days × groups, not with the
+  number of intakes. A shelter column would add one more dimension (days
+  × groups × shelters).
+\end{itemize}
+
+Preparing for future, expanded dataset size also involves picking a good
+folder partition. A good partition has few values, an even number of
+rows per value, and matches how the dashboard filters the data.
+Table~\ref{tbl-partitions} compares the candidates.
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}@{}}
+\caption{Candidate partition keys for the silver
+table.}\label{tbl-partitions}\tabularnewline
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Column
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Values
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Rows per value
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Decision
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Column
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Values
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Rows per value
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Decision
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{intake\_month} & 10 & 4,568 -- 13,003 & Folder partition for
+silver \\
+\texttt{intake\_date} & 271 & 342 -- 473 & Rejected: too many small
+folders and files \\
+\texttt{household\_type} & 3 & 11,100 -- 77,700 & Group column in gold;
+too skewed for folders \\
+\texttt{presenting\_reason} & 10 & 11,100 each & Rejected: the dashboard
+does not filter on it \\
+\end{longtable}
+
+Month partitioning gives little benefit at 111,000 rows, but it lets
+date-range queries and the daily load open only the months they need,
+which becomes important as the scale of the data grows.
+
+The same bronze-to-silver logic (\texttt{src/transform.py}) is used by
+two pipelines, so both write the same schema
+(Table~\ref{tbl-two-pipelines}).
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}@{}}
+\caption{Bulk and daily
+pipelines.}\label{tbl-two-pipelines}\tabularnewline
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Bulk (\texttt{01\_ingest.py} → \texttt{03\_aggregate.py})
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Daily (\texttt{06\_daily\_load.py})
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Bulk (\texttt{01\_ingest.py} → \texttt{03\_aggregate.py})
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Daily (\texttt{06\_daily\_load.py})
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Source & Full raw CSV, all days (4.06 GB) & One file per day of new
+intakes (about 400 rows) \\
+Silver & Shuffle by month, overwrite the whole table & Append one file
+to that day's month folder \\
+Gold & Recompute every day and group, overwrite & Add the new intakes
+and exits to the existing gold rows \\
+\end{longtable}
+
+\emph{Bulk pipeline shuffling.} After the initial raw data read, each
+task holds rows from many months. Before the silver write, the job
+repartitions/shuffles by \texttt{intake\_month}, so that each month
+write does not contain many files: stage 1 tasks write their rows to
+local disk, grouped by month, and each stage 2 task then collects all
+rows for one month and writes that month's folder as one file. Without
+the shuffle, every task would write a small file into every month
+folder. The number of tasks and files is set from the input size (about
+256 MB per task) and the number of cores.
+
+\emph{Daily pipeline.} The daily pipeline simulates new records that
+arrive from the operational system one day at a time. For each day,
+\texttt{06\_daily\_load.py}:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  reads only that day's folder;
+\item
+  removes rows already in silver with an anti-join on
+  \texttt{intake\_id}, reading only the affected month folder (partition
+  pruning), so a day loaded twice is not counted twice;
+\item
+  appends the new rows to that month folder;
+\item
+  updates gold without reading the full history. Each new household adds
+  to the intake count on its intake date and to the exit count on its
+  modeled exit date, and the census is the running sum
+  \(\text{census}(d) = \text{census}(d-1) + \text{intake}(d) - \text{exit}(d)\).
+\end{enumerate}
+
+To make sure the two pipelines agree, \texttt{03\_aggregate.py} checks
+that the running sum of intakes minus exits equals the census computed
+by exploding each stay into nights, and reports any day-group rows that
+differ.
+
 \subsection{Results}\label{results}
 
 \subsubsection{How the shelter population varies over
@@ -504,17 +653,15 @@ Figure~\ref{fig-census} shows the modeled nightly census.
 \begin{itemize}
 \tightlist
 \item
-  \textbf{Steady state:} after a one-week warm-up (stays that began
-  before logging started are missing) the population is close to steady
-  for nine months. It averages \textbf{2,437 people} per night, with a
+  Steady state: after a one-week warm-up (stays that began before
+  logging started are missing) the population is close to steady for
+  nine months. It averages \textbf{2,437 people} per night, with a
   standard deviation of 71.
 \item
-  \textbf{Range:} the total ranges from 2,241 (20 March) to 2,636 (27
-  May).
+  Range: the total ranges from 2,241 (20 March) to 2,636 (27 May).
 \item
-  \textbf{Tail:} the drop after 11 November is an artifact. No intakes
-  were logged after that date, so stays expire with no new arrivals to
-  replace them.
+  Tail: the drop after 11 November exists because no intakes were logged
+  after that date, so stays expire with no new arrivals.
 \end{itemize}
 
 \begin{figure}
@@ -604,12 +751,12 @@ Family with children & 1,045 & 62 & 5.9\% & 865 & 1,214 & 2026-10-09 \\
 Young adult & 174 & 14 & 7.9\% & 143 & 217 & 2026-02-23 \\
 \end{longtable}
 
-Single adults are the largest group and the most predictable.
-\textbf{Families with children are nearly as large in persons but almost
-twice as volatile.} Each family intake adds 2--4 people at once, so
-random variation in the number of family arrivals moves the census in
-bigger jumps. Young adults have the highest relative variation, but in
-absolute terms it is small (±14 people).
+Single adults are the largest group and the most predictable. Families
+with children are nearly as large in persons but almost twice as
+volatile. Each family intake adds 2--4 people at once, so random
+variation in the number of family arrivals moves the census in bigger
+jumps. Young adults have the highest relative variation, but in absolute
+terms it is small (±14 people).
 
 For staffing and supplies, the gap between the mean and the peak is the
 buffer to plan for:
@@ -617,41 +764,29 @@ buffer to plan for:
 \begin{itemize}
 \tightlist
 \item
-  about \textbf{+110 single adults}
+  about *110 single adults
 \item
-  about \textbf{+170 people in families}
+  about +170 people in families
 \item
-  about \textbf{+40 young adults}
+  about +40 young adults
 \end{itemize}
 
-Beyond the buffer:
-
-\begin{itemize}
-\tightlist
-\item
-  \textbf{Family-specific supplies,} such as cribs, children's meals,
-  and family rooms, need the largest margin relative to typical demand.
-\item
-  \textbf{Immediate-needs requests} are split almost evenly across
-  clothing, meals, phone access, laundry, hygiene supplies,
-  transportation, benefits screening, and ID replacement, at about
-  55,000 requests each. None of them stands out as a bottleneck.
-\end{itemize}
+Additionally, family-specific supplies need the largest margin relative
+to typical demand.
 
 \subsubsection{Day of week}\label{day-of-week}
 
-The proposal asked about time of day. The log records only dates, so we
-use day of week as the finest available resolution
-(Figure~\ref{fig-dow}).
+While the proposal asked about time of day, we could not do this because
+the data only contains intake dates. Therefore, we use day of week as
+the finest available resolution (Figure~\ref{fig-dow}).
 
 \begin{itemize}
 \tightlist
 \item
-  \textbf{Single adults:} intakes are flat across the week (283--289 per
-  day).
+  Single adults: intakes are flat across the week (283--289 per day).
 \item
-  \textbf{Families:} intakes are about 7\% higher on \textbf{Sunday and
-  Monday} (255--256 people) than on Saturday and Tuesday (237--239).
+  Families: intakes are about 7\% higher on Sunday and Monday (255--256
+  people) than on Saturday and Tuesday (237--239).
 \end{itemize}
 
 This is a modest effect, but it is the one weekly pattern large enough
@@ -701,26 +836,13 @@ report.
 \begin{itemize}
 \tightlist
 \item
-  \textbf{Real exits.} Replacing the modeled stay with real exit records
-  would turn the census from an estimate into a count. Those would be
-  SCD2 rows with a \texttt{9999-12-31} sentinel for still-active stays.
-  The pipeline already isolates the stay definition in one column
-  (\texttt{stay\_end}), so this is a one-line change.
+  Improved data collection: Adding additional fields to data collection
+  such as true exit date, different shelters, and intake time would
+  allow for improved analysis.
 \item
-  \textbf{Incremental processing.} In production, new intakes would land
-  continuously. Partitioning the silver table by \texttt{intake\_date}
-  and recomputing only the affected nights would let the job run nightly
-  without rescanning history.
-\item
-  \textbf{Forecasting.} Given the stable level and small day-of-week
-  effect, a simple seasonal-naive or exponential-smoothing forecast per
-  group would likely be enough to give staff a 7-day-ahead planning
-  number with prediction intervals.
-\item
-  \textbf{Per-shelter breakdowns.} The synthetic log has no shelter
-  identifier. With one, the same aggregates could rank shelters by load
-  and answer the vignette's question of which shelters are fullest on
-  which days.
+  Forecasting: Forecasting would provide the true value in an
+  industry/production level dashboard for use by real shelters. Properly
+  predicting load would offer the real effects.
 \end{itemize}
 
 \subsection{Data and Code
@@ -731,10 +853,7 @@ All code is in the
 GitHub repository}: Spark jobs in \texttt{src/}, aggregated outputs in
 \texttt{outputs/}, and figures in \texttt{images/}. The raw data is
 publicly readable at
-\texttt{s3://dsan6000-final/nyc-shelters/intake\_log.csv}. To reproduce,
-start a Spark standalone master and workers, download the CSV to
-\texttt{data/raw/}, and run \texttt{src/01\_ingest.py} through
-\texttt{src/05\_dashboard.py} in order.
+\texttt{s3://dsan6000-final/nyc-shelters/intake\_log.csv}.
 
 \subsection*{References}\label{references}
 \addcontentsline{toc}{subsection}{References}
@@ -753,13 +872,6 @@ Project Dataset).''}
 \bibitem[\citeproctext]{ref-nycdhs}
 NYC Department of Homeless Services. 2026. {``Stats and Reports.''}
 \url{https://www.nyc.gov/site/dhs/about/stats-and-reports.page}.
-
-\bibitem[\citeproctext]{ref-zaharia2012rdd}
-Zaharia, Matei, Mosharaf Chowdhury, Tathagata Das, Ankur Dave, Justin
-Ma, Murphy McCauly, Michael J. Franklin, Scott Shenker, and Ion Stoica.
-2012. {``Resilient Distributed Datasets: A Fault-Tolerant Abstraction
-for in-Memory Cluster Computing.''} In \emph{9th USENIX Symposium on
-Networked Systems Design and Implementation (NSDI 12)}, 15--28.
 
 \end{CSLReferences}
 
